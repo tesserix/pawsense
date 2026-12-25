@@ -56,3 +56,18 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version
           pod install
           xcodebuild -quiet -workspace PawSense.xcworkspace -scheme PawSense -configuration Release -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+  isolation:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432/tcp
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 15
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f api/migrations/001_pets.sql -f api/tests/isolation.sql
