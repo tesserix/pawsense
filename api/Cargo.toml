@@ -16,3 +16,16 @@ tower-http = { version = "0.6", features = ["timeout", "limit"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
+
+[dependencies.reqwest]
+version = "0.12"
+default-features = false
+features = ["rustls-tls", "json"]
+
+[dependencies.base64]
+version = "0.22"
+
+[dependencies.image]
+version = "0.25"
+default-features = false
+features = ["jpeg"]

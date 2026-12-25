@@ -36,7 +36,8 @@
           "photosPermission": "Choose a photo for your pet profile."
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-video"
     ]
   }
 }

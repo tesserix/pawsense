@@ -3,6 +3,7 @@ import { Alert, Text, View } from 'react-native'
 import { blank, PetForm, type Pet } from '../Pet'
 import Dashboard from '../Dashboard'
 import Feed from '../Feed'
+import Observation from '../Observation'
 import CommunityScreen from '../CommunityScreen'
 import { demoCommunity } from '../community'
 import Recorder from '../Recorder'
@@ -28,6 +29,7 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
   const [pets, update] = useState<Pet[]>(demo?.pets ?? [])
   const [selected, select] = useState<Pet | undefined>(demo?.pets[0])
   const [draft, edit] = useState<Pet | undefined>(demo && !demo.pets.length ? blank : undefined)
+  const [video, observe] = useState(false)
   const [community, connect] = useState(false)
   const [recording, record] = useState(false)
   const [busy, wait] = useState(!!token)
@@ -37,7 +39,7 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
     if (!token || !api) throw Error()
     const response = await fetch(api + '/v1/' + path, {
       method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: data ? JSON.stringify(data) : undefined, signal: AbortSignal.timeout(12000),
+      body: data ? JSON.stringify(data) : undefined, signal: AbortSignal.timeout(path.endsWith('/observations') ? 28000 : 12000),
     })
     if (response.status === 401) exit()
     if (!response.ok) throw Error()
@@ -98,6 +100,8 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
     edit(next.length ? undefined : blank)
   }
 
+  if (selected && video) return <Observation name={selected.name} back={() => observe(false)}
+    analyze={token ? body => request('pets/' + selected.id + '/observations', 'POST', body) : undefined} />
   if (selected && community && localCommunity) return <CommunityScreen data={localCommunity}
     owner={provider} pet={selected} back={() => connect(false)} />
   if (selected && recording) return <Recorder pet={selected.name} back={() => record(false)} />
@@ -118,6 +122,7 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
     ])} />
   if (!selected) return <Page><Button label="Add pet" onPress={() => edit(blank)} /></Page>
   return <Dashboard {...{ firstName, provider, pets, select, exit }} pet={selected}
+    observe={() => observe(true)}
     feed={localCommunity && <Feed key={selected.id} data={localCommunity} owner={provider} pet={selected}
       pets={pets} select={select} community={() => connect(true)} />}
     community={localCommunity ? () => connect(true) : undefined}

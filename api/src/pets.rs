@@ -26,7 +26,7 @@ struct Claims {
     client_id: String,
 }
 
-struct Owner(Uuid);
+pub(crate) struct Owner(Uuid);
 
 impl FromRequestParts<Accounts> for Owner {
     type Rejection = StatusCode;
@@ -62,7 +62,7 @@ impl FromRequestParts<Accounts> for Owner {
 const DB_ERROR: StatusCode = StatusCode::SERVICE_UNAVAILABLE;
 
 impl Owner {
-    async fn transaction(
+    pub(crate) async fn transaction(
         self,
         pool: &PgPool,
     ) -> Result<Transaction<'static, Postgres>, StatusCode> {
@@ -183,6 +183,7 @@ pub fn routes(state: Accounts) -> Router {
         .route("/v1/pets", get(list).post(save))
         .route("/v1/pets/{id}", put(save).delete(remove))
         .layer(tower_http::limit::RequestBodyLimitLayer::new(8192))
+        .merge(crate::observations::routes())
         .with_state(state)
 }
 

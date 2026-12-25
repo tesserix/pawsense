@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Check, ChevronRight, Heart, Users, House, LogOut, Mic, PawPrint, PencilLine, Plus, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react-native'
+import { Check, ChevronRight, Heart, Users, Video, House, LogOut, Mic, PawPrint, PencilLine, Plus, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react-native'
 import { customerColors as c } from './theme'
 import { colors, Portrait, type Pet } from './Pet'
 import { s } from './ui'
@@ -24,9 +24,9 @@ function Tile({ icon: Icon, label, onPress }: { icon: LucideIcon, label: string,
   </Pressable>
 }
 
-export default function Dashboard({ firstName, provider, pets, pet, select, edit, add, record, exit, account, community, feed }: {
+export default function Dashboard({ firstName, provider, pets, pet, select, edit, add, record, exit, account, community, feed, observe }: {
   firstName: string, provider: string, pets: Pet[], pet: Pet, select: (p: Pet) => void, edit: () => void,
-  add: () => void, record: () => void, exit: () => void, account: () => void, community?: () => void, feed?: ReactNode
+  add: () => void, record: () => void, exit: () => void, account: () => void, observe: () => void, community?: () => void, feed?: ReactNode
 }) {
   const [tab, switchTab] = useState<typeof tabs[number] | 'Story'>(feed ? 'Home' : 'Profile')
   const inset = useSafeAreaInsets()
@@ -73,6 +73,7 @@ export default function Dashboard({ firstName, provider, pets, pet, select, edit
         {tiles}
         {card}
         <Text style={d.section}>My pets</Text>{petList}
+        <Row icon={Video} label="Body language" onPress={observe} />
         {community && <Row icon={Users} label="Community" onPress={community} />}
         <Text style={d.section}>Account</Text>
         <Row icon={UserRound} label="Edit account" onPress={account} />
@@ -93,6 +94,7 @@ export default function Dashboard({ firstName, provider, pets, pet, select, edit
         {pet.birth_date && <><Text style={d.section}>Birthday</Text><Text style={d.detail}>{pet.birth_date.split('-').reverse().join('/')}</Text></>}
         {!!pet.characteristics && <><Text style={d.section}>Personality</Text><Text style={d.detail}>{pet.characteristics}</Text></>}
         {!!pet.favorite && <><Text style={d.section}>Favorite things</Text><Text style={d.detail}>{pet.favorite}</Text></>}
+        <Row icon={Video} label="Body language" onPress={observe} />
         <Row icon={PencilLine} label="Edit profile" onPress={edit} />
         {card}
         <Text style={d.section}>My pets</Text>{petList}

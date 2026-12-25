@@ -20,7 +20,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(routes(accounts))
         .layer(TimeoutLayer::with_status_code(
             axum::http::StatusCode::REQUEST_TIMEOUT,
-            Duration::from_secs(8),
+            Duration::from_secs(26),
         ));
     let listener = TcpListener::bind("0.0.0.0:8080").await?;
     let mut term = signal::unix::signal(signal::unix::SignalKind::terminate())?;
