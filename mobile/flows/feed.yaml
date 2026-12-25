@@ -1,0 +1,27 @@
+appId: com.tesserix.pawsense
+---
+- tapOn: "Home"
+- tapOn: "Buddy"
+- tapOn: "Tip"
+- tapOn:
+    id: "post-text"
+- inputText: "Try a sniff walk"
+- scrollUntilVisible:
+    element: "Post to friends"
+- tapOn: "Post to friends"
+- assertVisible: "Try a sniff walk"
+- tapOn: "Profile"
+- scrollUntilVisible:
+    element: "Sign out"
+- tapOn: "Sign out"
+- tapOn: "Continue with Apple"
+- assertVisible: "Try a sniff walk"
+- tapOn: "Reply"
+- tapOn:
+    id: "field-reply"
+- inputText: "Finn loved it"
+- pressKey: Enter
+- scrollUntilVisible:
+    element: "Send reply"
+- tapOn: "Send reply"
+- assertVisible: ".*Finn loved it.*"

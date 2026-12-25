@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Alert, Text, View } from 'react-native'
 import { blank, PetForm, type Pet } from '../Pet'
 import Dashboard from '../Dashboard'
+import Feed from '../Feed'
 import CommunityScreen from '../CommunityScreen'
 import { demoCommunity } from '../community'
 import Recorder from '../Recorder'
@@ -117,6 +118,8 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
     ])} />
   if (!selected) return <Page><Button label="Add pet" onPress={() => edit(blank)} /></Page>
   return <Dashboard {...{ firstName, provider, pets, select, exit }} pet={selected}
+    feed={localCommunity && <Feed key={selected.id} data={localCommunity} owner={provider} pet={selected}
+      pets={pets} select={select} community={() => connect(true)} />}
     community={localCommunity ? () => connect(true) : undefined}
     add={() => edit(blank)} edit={() => edit(selected)} record={() => record(true)}
     account={() => { type(firstName); setEditing(true) }} />

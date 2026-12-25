@@ -14,6 +14,7 @@ appId: com.tesserix.pawsense
 - scrollUntilVisible:
     element: "Save pet"
 - tapOn: "Save pet"
+- tapOn: "Profile"
 - tapOn: "Add pet"
 - tapOn: "Cat"
 - assertVisible: "Add pet"
@@ -23,6 +24,7 @@ appId: com.tesserix.pawsense
 - scrollUntilVisible:
     element: "Save pet"
 - tapOn: "Save pet"
+- tapOn: "Profile"
 - assertVisible: "Mia"
 - tapOn: "Buddy"
 - assertVisible: "Record Buddy"

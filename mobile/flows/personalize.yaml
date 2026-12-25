@@ -1,5 +1,6 @@
 appId: com.tesserix.pawsense
 ---
+- tapOn: "Profile"
 - tapOn: "Buddy"
 - tapOn: "Edit pet"
 - tapOn: "honey"
@@ -19,6 +20,7 @@ appId: com.tesserix.pawsense
 - scrollUntilVisible:
     element: "Save changes"
 - tapOn: "Save changes"
+- tapOn: "Profile"
 - tapOn: "Pet story"
 - assertVisible: "Playful, Cuddly"
 - assertVisible: "Beach walks and a blue ball"

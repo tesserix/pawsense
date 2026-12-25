@@ -5,6 +5,10 @@ type Listing = Pick<Pet, 'id' | 'name' | 'breed' | 'species' | 'color' | 'charac
   price?: number
 }
 
+export type Draft = { kind: 'Photo' | 'Tip' | 'Blog', title?: string, text: string, image?: string }
+type Post = Draft & { id: number, author: Listing, created: number,
+  replies: { author: Listing, text: string }[] }
+
 type Connection = {
   id: number
   from: Listing
@@ -23,6 +27,50 @@ export class Community {
   private listings = new Map<string, Listing>()
   private connections = new Map<number, Connection>()
   private next = 1
+  private posts = new Map<number, Post>()
+
+  private friends(source: string, target: string) {
+    return [...this.connections.values()].some(link => !link.amount && link.status === 'accepted' &&
+      ((link.from.id === source && link.to.id === target) || (link.to.id === source && link.from.id === target)))
+  }
+
+  post(owner: string, source: string, draft: Draft) {
+    const author = this.mine(owner, source)
+    if (!author) throw Error('Share your pet profile first.')
+    const text = draft.text.trim()
+    const title = draft.title?.trim()
+    if (draft.kind === 'Photo' && !draft.image) throw Error('Choose a photo.')
+    if (draft.kind === 'Blog' && !title) throw Error('Add a title.')
+    if (!text && !draft.image) throw Error('Write something to share.')
+    if (text.length > 8000 || (title?.length ?? 0) > 100) throw Error('Post is too long.')
+    const id = this.next++
+    this.posts.set(id, { ...draft, id, author, text, title, created: Date.now(), replies: [] })
+    return id
+  }
+
+  feed(owner: string, source: string) {
+    if (!this.mine(owner, source)) return []
+    return [...this.posts.values()].reverse().filter(post =>
+      post.author.id === source || this.friends(source, post.author.id))
+  }
+
+  reply(owner: string, source: string, id: number, text: string) {
+    const author = this.mine(owner, source)
+    const post = this.feed(owner, source).find(item => item.id === id)
+    if (!author || !post || !text.trim() || text.length > 500) throw Error('Cannot send reply.')
+    post.replies.push({ author, text: text.trim() })
+  }
+
+  share(owner: string, id: number) {
+    const post = this.posts.get(id)
+    if (post?.author.owner !== owner) throw Error('Only the author can share this post.')
+    return post
+  }
+
+  removePost(owner: string, id: number) {
+    this.share(owner, id)
+    this.posts.delete(id)
+  }
 
   publish(owner: string, pet: Pet, price?: number) {
     const old = this.listings.get(pet.id)
@@ -53,6 +101,10 @@ export class Community {
   hide(owner: string, id: string) {
     if (!this.mine(owner, id)) throw Error('Profile unavailable.')
     this.listings.delete(id)
+    for (const post of this.posts.values()) {
+      if (post.author.id === id) this.posts.delete(post.id)
+      else post.replies = post.replies.filter(reply => reply.author.id !== id)
+    }
     for (const link of this.inbox(owner)) {
       if (link.from.id === id || link.to.id === id) this.connections.delete(link.id)
     }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Check, ChevronRight, Heart, Users, House, LogOut, Mic, PawPrint, PencilLine, Plus, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react-native'
@@ -24,11 +24,11 @@ function Tile({ icon: Icon, label, onPress }: { icon: LucideIcon, label: string,
   </Pressable>
 }
 
-export default function Dashboard({ firstName, provider, pets, pet, select, edit, add, record, exit, account, community }: {
+export default function Dashboard({ firstName, provider, pets, pet, select, edit, add, record, exit, account, community, feed }: {
   firstName: string, provider: string, pets: Pet[], pet: Pet, select: (p: Pet) => void, edit: () => void,
-  add: () => void, record: () => void, exit: () => void, account: () => void, community?: () => void
+  add: () => void, record: () => void, exit: () => void, account: () => void, community?: () => void, feed?: ReactNode
 }) {
-  const [tab, switchTab] = useState<typeof tabs[number]>('Profile')
+  const [tab, switchTab] = useState<typeof tabs[number] | 'Story'>(feed ? 'Home' : 'Profile')
   const inset = useSafeAreaInsets()
   const name = pet.name
   const theme = colors[pet.color ?? 'rose']
@@ -57,11 +57,11 @@ export default function Dashboard({ firstName, provider, pets, pet, select, edit
   const tiles = <View style={d.tiles}>
     <Tile label="Add pet" icon={Plus} onPress={add} />
     <Tile label="Edit pet" icon={PencilLine} onPress={edit} />
-    <Tile label="Pet story" icon={Heart} onPress={() => switchTab('Home')} />
+    <Tile label="Pet story" icon={Heart} onPress={() => switchTab('Story')} />
   </View>
   return <SafeAreaView edges={['top','left','right']} style={s.page}>
-    <ScrollView key={tab} contentContainerStyle={{ paddingBottom: inset.bottom + 96 }}>
-      {tab === 'Profile' ? <>
+    <ScrollView keyboardShouldPersistTaps="handled" key={tab} contentContainerStyle={{ paddingBottom: inset.bottom + 96 }}>
+      {tab === 'Home' && feed ? feed : tab === 'Profile' ? <>
         <Pressable accessibilityRole="button" onPress={account} style={d.header}>
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={d.display}>{firstName}</Text>
@@ -102,7 +102,7 @@ export default function Dashboard({ firstName, provider, pets, pet, select, edit
       {tabs.map((label, i) => {
         if (label === 'Community' && !community) return null
         const Icon = icons[i]
-        const active = tab === label
+        const active = tab === label || (tab === 'Story' && label === 'Pets')
         return <Pressable key={label} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active }}
           style={[d.tab, active && d.active]} onPress={() => label === 'Record' ? record() : label === 'Community' ? community?.() : switchTab(label)}>
           <Icon size={active ? 19 : 21} color={active ? c.coral.DEFAULT : soft} />
