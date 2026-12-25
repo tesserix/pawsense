@@ -1,0 +1,24 @@
+appId: com.tesserix.pawsense
+---
+- launchApp:
+    clearState: true
+- tapOn: "Try on this device"
+- tapOn: "Pet name"
+- inputText: "Buddy"
+- hideKeyboard
+- tapOn: "Add pet"
+- tapOn: "New pet"
+- tapOn: "Cat"
+- tapOn: "Pet name"
+- inputText: "Mia"
+- hideKeyboard
+- tapOn: "Add pet"
+- assertVisible: "Mia"
+- tapOn: "Buddy"
+- assertVisible: "Record Buddy"
+- tapOn: "Mia"
+- assertVisible: "Record Mia"
+- tapOn: "End preview"
+- tapOn: "Try on this device"
+- assertNotVisible: "Buddy"
+- assertNotVisible: "Mia"

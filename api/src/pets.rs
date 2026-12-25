@@ -39,7 +39,10 @@ impl FromRequestParts<Accounts> for Owner {
             .and_then(|v| v.to_str().ok())
             .and_then(|v| v.strip_prefix("Bearer "))
             .ok_or(denied)?;
-        let kid = decode_header(token).map_err(|_| denied)?.kid.ok_or(denied)?;
+        let kid = decode_header(token)
+            .map_err(|_| denied)?
+            .kid
+            .ok_or(denied)?;
         let jwk = state.keys.find(&kid).ok_or(denied)?;
         let key = DecodingKey::from_jwk(jwk).map_err(|_| denied)?;
         let mut rules = Validation::new(Algorithm::RS256);
@@ -59,7 +62,10 @@ impl FromRequestParts<Accounts> for Owner {
 const DB_ERROR: StatusCode = StatusCode::SERVICE_UNAVAILABLE;
 
 impl Owner {
-    async fn transaction(self, pool: &PgPool) -> Result<Transaction<'static, Postgres>, StatusCode> {
+    async fn transaction(
+        self,
+        pool: &PgPool,
+    ) -> Result<Transaction<'static, Postgres>, StatusCode> {
         let mut tx = pool.begin().await.map_err(|_| DB_ERROR)?;
         sqlx::query("SELECT set_config('app.owner', $1, true)")
             .bind(self.0.to_string())

@@ -6,12 +6,28 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "ios": {"bundleIdentifier": "com.tesserix.pawsense", "buildNumber": "1"},
-    "android": {"package": "com.tesserix.pawsense", "versionCode": 1, "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"]},
-    "plugins": ["expo-router", ["expo-audio", {
-      "microphonePermission": "Record a short pet sound on this device when you tap Record.",
-      "enableBackgroundRecording": false,
-      "enableBackgroundPlayback": false
-    }]]
+    "ios": {
+      "bundleIdentifier": "com.tesserix.pawsense",
+      "buildNumber": "1"
+    },
+    "android": {
+      "package": "com.tesserix.pawsense",
+      "versionCode": 1,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Record a short pet sound on this device when you tap Record.",
+          "enableBackgroundRecording": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "expo-web-browser"
+    ]
   }
 }

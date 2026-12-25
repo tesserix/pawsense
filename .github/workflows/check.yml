@@ -29,7 +29,7 @@ jobs:
           - platform: android
             runner: ubuntu-latest
           - platform: ios
-            runner: macos-26
+            runner: macos-latest
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 50
     defaults:
@@ -47,7 +47,7 @@ jobs:
       - if: matrix.platform == 'android'
         run: |
           cd android
-          ./gradlew :app:assembleDebug --no-daemon
+          ./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --no-daemon
           "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/aapt dump badging app/build/outputs/apk/debug/app-debug.apk | grep -E 'sdkVersion|targetSdkVersion'
       - if: matrix.platform == 'ios'
         run: |
@@ -55,7 +55,7 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           pod install
-          xcodebuild -quiet -workspace PawSense.xcworkspace -scheme PawSense -configuration Release -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -jobs 3 -quiet -workspace PawSense.xcworkspace -scheme PawSense -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
   isolation:
     runs-on: ubuntu-latest
     services:

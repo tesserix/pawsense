@@ -1,135 +1,139 @@
-import { useEffect, useRef, useState } from 'react'
-import { AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio'
-import { File } from 'expo-file-system'
+import Recorder from '../Recorder'
 import { customerColors as c, radius, spacing } from '../theme'
-import { review } from '../clip'
 
-type Phase = 'ready' | 'starting' | 'recording' | 'saving' | 'denied' | 'retry' | 'error' | 'inconclusive'
+const api = process.env.EXPO_PUBLIC_API_URL
+const configured = api?.startsWith('https://') && process.env.EXPO_PUBLIC_CLIENT_ID &&
+  process.env.EXPO_PUBLIC_COGNITO_DOMAIN?.startsWith('https://')
+const SignIn = configured ? require('../SignIn').default : null
 
-const message = {
-  ready: 'Choose a quiet moment. Let your pet make a sound naturally.',
-  starting: 'Getting the microphone ready…',
-  recording: 'Recording now. Stay here and tap Stop when you’re done.',
-  saving: 'Checking the length and removing the clip…',
-  denied: 'Allow microphone access in Settings, then try again.',
-  retry: 'That clip was outside the 5–30 second range. Try again.',
-  error: 'Recording or cleanup failed. Check microphone access and try again.',
-  inconclusive: 'Clip length accepted. This test checks recording only. No behaviour was inferred.',
+type Pet = { id: string, name: string, species: string, breed?: string }
+type Session = { token?: string }
+
+function Button({ title, onPress, primary, disabled }: {
+  title: string, onPress: () => void, primary?: boolean, disabled?: boolean
+}) {
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
+    style={({ pressed }) => [s.button, primary && s.primary, (pressed || disabled) && { opacity: 0.55 }]}>
+    <Text style={[s.buttonText, primary && { color: c.canvas }]}>{title}</Text>
+  </Pressable>
 }
 
-export default function Observe() {
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY)
-  const state = useAudioRecorderState(recorder, 100)
-  const [pet, select] = useState('Dog')
-  const [phase, setPhase] = useState<Phase>('ready')
-  const [consent, agree] = useState(false)
-  const [duration, setDuration] = useState(0)
-  const lock = useRef(false)
-  const recording = phase === 'recording'
-  const busy = phase === 'starting' || phase === 'saving'
-  const active = busy || recording
+export default function Home() {
+  const [session, set] = useState<Session>()
+  if (session) return <Profiles token={session.token} exit={() => set(undefined)} />
+  return <SafeAreaView style={s.page}><ScrollView contentContainerStyle={s.body}>
+    <Text style={s.brand}>PawSense</Text>
+    <View style={s.hero}>
+      <Text style={s.kicker}>DOGS  /  CATS</Text>
+      <Text style={s.heading}>A space for{ '\n' }each of your pets.</Text>
+      <Text style={s.copy}>Create a profile for each dog or cat. Pick a pet to test a short sound recording.</Text>
+    </View>
+    {SignIn && <SignIn enter={(token: string) => set({ token })} />}
+    <Button title="Try on this device" primary={!configured} onPress={() => set({})} />
+    <Text style={s.copy}>Preview profiles disappear when you end the preview. Sound analysis is still in research.</Text>
+  </ScrollView></SafeAreaView>
+}
 
-  async function cleanup() {
-    try {
-      if (recorder.isRecording) await recorder.stop()
-      if (recorder.uri) {
-        const file = new File(recorder.uri)
-        if (file.exists) file.delete()
-      }
-    } finally {
-      await setAudioModeAsync({ allowsRecording: false })
-    }
-  }
+function Profiles({ token, exit }: Session & { exit: () => void }) {
+  const [pets, update] = useState<Pet[]>([])
+  const [selected, select] = useState<Pet>()
+  const [draft, edit] = useState<Pet>()
+  const [recording, record] = useState(false)
+  const [busy, wait] = useState(!!token)
+  const [error, fail] = useState('')
+  const blank = { id: '', name: '', species: 'dog' }
 
-  async function toggle() {
-    if (lock.current || !consent) return
-    lock.current = true
+  async function sync(method: 'GET' | 'POST' | 'PUT' | 'DELETE', pet?: Pet) {
+    wait(true)
+    fail('')
     try {
-      if (recording) {
-        setPhase('saving')
-        const ms = Math.round(recorder.currentTime * 1000)
-        await cleanup()
-        setDuration(ms)
-        setPhase(review(ms))
-      } else {
-        setPhase('starting')
-        if (!(await requestRecordingPermissionsAsync()).granted) {
-          setPhase('denied')
+      let result = pet
+      if (token) {
+        const url = api + '/v1/pets' + (pet?.id ? '/' + pet.id : '')
+        const response = await fetch(url, {
+          method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: pet && method !== 'DELETE' ? JSON.stringify({ ...pet, id: undefined }) : undefined,
+          signal: AbortSignal.timeout(12000),
+        })
+        if (response.status === 401) return exit()
+        if (!response.ok) throw Error()
+        if (method === 'GET') {
+          const rows: Pet[] = await response.json()
+          update(rows)
+          select(rows[0])
+          if (!rows.length) edit(blank)
           return
         }
-        await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true })
-        await recorder.prepareToRecordAsync()
-        if (AppState.currentState !== 'active') throw Error()
-        recorder.record({ forDuration: 30 })
-        setPhase('recording')
-      }
+        if (method !== 'DELETE') result = await response.json()
+      } else if (pet && !pet.id) result = { ...pet, id: String(Date.now()) }
+      if (!result) return
+      const remaining = pets.filter(p => p.id !== result.id)
+      const next = method === 'DELETE' ? remaining : [...remaining, result]
+      update(next)
+      select(method === 'DELETE' ? next[0] : result)
+      edit(next.length ? undefined : blank)
     } catch {
-      await cleanup().catch(() => {})
-      setPhase('error')
+      fail('Could not sync your pets. Check your connection and try again.')
     } finally {
-      lock.current = false
+      wait(false)
     }
   }
 
   useEffect(() => {
-    if (!recording) return
-    const subscription = AppState.addEventListener('change', next => {
-      if (next !== 'active') void toggle()
-    })
-    const limit = setTimeout(toggle, 29500)
-    return () => { clearTimeout(limit); subscription.remove() }
-  }, [recording])
+    if (token) void sync('GET')
+    else edit(blank)
+  }, [])
 
-  return <SafeAreaView style={s.page}>
-    <ScrollView contentContainerStyle={s.body}>
-      <Text style={s.brand}>PawSense</Text>
-      <Text accessibilityRole="header" style={s.heading}>Who’s making{ '\n' }that sound?</Text>
-      <View style={s.row}>
-        {['Dog', 'Cat'].map(name => <Pressable key={name} accessibilityRole="radio"
-          accessibilityState={{ checked: pet === name }} disabled={active}
-          onPress={() => { select(name); setPhase('ready') }}
-          style={[s.choice, name === pet && s.selected]}>
-          <Text style={s.bold}>{name}</Text>
-        </Pressable>)}
-      </View>
-      <View style={s.panel}>
-        <Text style={s.label}>{recording ? '●  RECORDING' : 'MICROPHONE TEST'}</Text>
-        <Text style={s.time}>{recording ? (state.durationMillis / 1000).toFixed(1) + ' s' :
-          phase === 'inconclusive' ? (duration / 1000).toFixed(1) + ' s' : '5–30 s'}</Text>
-        <Text accessibilityLiveRegion="polite" style={s.copy}>{message[phase]}</Text>
-      </View>
-      <Text style={s.copy}>Audio stays on this device. PawSense deletes the temporary clip when you stop. No uploads or training. Avoid recording people.</Text>
-      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: consent }} disabled={active}
-        style={s.row} onPress={() => agree(!consent)}>
-        <Text style={s.bold}>{consent ? '☑' : '☐'}  I agree to record my pet</Text>
-      </Pressable>
-      {phase === 'denied' && <Pressable accessibilityRole="button" style={s.choice} onPress={() => Linking.openSettings()}>
-        <Text style={s.bold}>Open settings</Text>
-      </Pressable>}
-      <Pressable accessibilityRole="button" disabled={!consent || busy} onPress={toggle}
-        style={({pressed}) => [s.action, (pressed || recording) && s.stop, (!consent || busy) && s.disabled]}>
-        <Text style={[s.bold, { color: c.canvas }]}>{recording ? 'Stop' : busy ? 'Please wait…' : 'Record ' + pet.toLowerCase() + ' sound'}</Text>
-      </Pressable>
+  if (selected && recording) return <Recorder pet={selected.name} back={() => record(false)} />
+  return <SafeAreaView style={s.page}><KeyboardAvoidingView style={s.page} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.body}>
+      <Text style={s.brand}>{token ? 'PawSense' : 'PawSense  /  Preview'}</Text>
+      <Text style={s.heading}>{draft ? draft.id ? 'Edit pet' : 'Meet your pet' : 'My pets'}</Text>
+      {busy && <Text>Syncing…</Text>}
+      {!!error && <Text accessibilityRole="alert">{error}</Text>}
+      {error && !draft && <Button title="Reload pets" onPress={() => sync('GET')} />}
+      {draft ? <>
+        <View style={s.row}>{['dog','cat'].map(species => <Button key={species}
+          title={species === 'dog' ? 'Dog' : 'Cat'} primary={draft.species === species}
+          onPress={() => edit({ ...draft, species })} />)}</View>
+        <TextInput style={s.input} accessibilityLabel="Pet name" placeholder="Pet name" maxLength={80}
+          value={draft.name} onChangeText={name => edit({ ...draft, name })} />
+        <TextInput style={s.input} accessibilityLabel="Breed" placeholder="Breed (optional)" maxLength={80}
+          value={draft.breed ?? ''} onChangeText={breed => edit({ ...draft, breed })} />
+        <Button title={draft.id ? 'Save changes' : 'Add pet'} primary disabled={busy || !draft.name.trim()}
+          onPress={() => sync(draft.id ? 'PUT' : 'POST', { ...draft, name: draft.name.trim() })} />
+        {!!pets.length && <Button title="Cancel" disabled={busy} onPress={() => edit(undefined)} />}
+      </> : selected && <>
+        {pets.map(p => <Button key={p.id} title={p.name} primary={selected.id === p.id} onPress={() => select(p)} />)}
+        <Button title="New pet" onPress={() => edit(blank)} />
+        <View style={s.hero}>
+          <Text style={s.kicker}>{selected.species.toUpperCase()}  {selected.breed}</Text>
+          <Button title={'Record ' + selected.name} primary onPress={() => record(true)} />
+          <Button title="Edit profile" onPress={() => edit(selected)} />
+          <Button title="Delete pet" disabled={busy} onPress={() => Alert.alert('Delete ' + selected.name + '?', 'This removes this profile permanently.', [
+            { text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => sync('DELETE', selected) },
+          ])} />
+        </View>
+      </>}
+      <Button title={token ? 'Sign out' : 'End preview'} onPress={exit} />
     </ScrollView>
-  </SafeAreaView>
+  </KeyboardAvoidingView></SafeAreaView>
 }
 
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.canvas },
-  body: { padding: spacing[6], gap: spacing[5] },
-  brand: { fontWeight: '800', fontSize: 21, color: c.coral.pressed },
-  heading: { fontWeight: '700', fontSize: 36, letterSpacing: -1, color: c.charcoal.DEFAULT },
-  row: { flexDirection: 'row', gap: spacing[3], alignItems: 'center', minHeight: 48 },
-  choice: { flex: 1, padding: spacing[4], alignItems: 'center', borderWidth: 1, borderColor: c.hairline, borderRadius: radius.md },
-  selected: { borderColor: c.coral.DEFAULT, backgroundColor: c.coral.tint },
-  panel: { backgroundColor: c.surface.soft, borderRadius: radius.lg, padding: spacing[6], gap: spacing[3] },
-  label: { fontSize: 12, letterSpacing: 1.5, fontWeight: '700', color: c.charcoal.soft },
-  time: { fontSize: 44, fontVariant: ['tabular-nums'], fontWeight: '600', color: c.charcoal.DEFAULT },
-  copy: { fontSize: 16, lineHeight: 23, color: c.charcoal.soft },
-  bold: { fontSize: 17, fontWeight: '600', color: c.charcoal.DEFAULT, flexShrink: 1 },
-  action: { padding: spacing[5], alignItems: 'center', borderRadius: radius.md, backgroundColor: c.charcoal.DEFAULT },
-  stop: { backgroundColor: c.coral.pressed },
-  disabled: { backgroundColor: c.charcoal.soft },
+  body: { padding: spacing[6], gap: spacing[4] },
+  brand: { color: c.coral.pressed, fontSize: 22, fontWeight: '800', marginVertical: spacing[4] },
+  hero: { backgroundColor: c.coral.tint, padding: spacing[6], borderRadius: radius.lg, gap: spacing[4] },
+  kicker: { color: c.charcoal.DEFAULT, fontWeight: '700', letterSpacing: 2 },
+  heading: { fontSize: 34, letterSpacing: -1, fontWeight: '700', color: c.charcoal.DEFAULT },
+  copy: { color: c.charcoal.DEFAULT, fontSize: 17, lineHeight: 25 },
+  row: { flexDirection: 'row', gap: spacing[3] },
+  input: { fontSize: 17, borderWidth: 1, borderColor: c.charcoal.soft, padding: spacing[4], borderRadius: radius.md },
+  button: { flexGrow: 1, backgroundColor: c.surface.soft, padding: spacing[4], borderRadius: radius.md, alignItems: 'center' },
+  primary: { backgroundColor: c.charcoal.DEFAULT },
+  buttonText: { color: c.charcoal.DEFAULT, fontSize: 17, fontWeight: '600' },
 })
