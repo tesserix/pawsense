@@ -1,0 +1,9 @@
+{
+  "cli": { "version": ">= 28.5.0", "appVersionSource": "remote" },
+  "build": {
+    "development": { "ios": { "simulator": true }, "distribution": "internal" },
+    "preview": { "distribution": "internal", "android": { "buildType": "apk" } },
+    "production": { "autoIncrement": true, "distribution": "store", "ios": { "image": "latest" } }
+  },
+  "submit": { "production": { "ios": {} } }
+}

@@ -20,3 +20,39 @@ jobs:
         with:
           node-version: 24
       - run: node --test mobile/clip.test.mjs
+      - run: cd mobile && npm ci && npx expo install --check && npx tsc --noEmit && npx --yes expo-doctor@latest
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            runner: ubuntu-latest
+          - platform: ios
+            runner: macos-26
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx expo prebuild --platform ${{ matrix.platform }} --no-install
+      - if: matrix.platform == 'android'
+        run: |
+          cd android
+          ./gradlew :app:assembleDebug --no-daemon
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/aapt dump badging app/build/outputs/apk/debug/app-debug.apk | grep -E 'sdkVersion|targetSdkVersion'
+      - if: matrix.platform == 'ios'
+        run: |
+          cd ios
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          pod install
+          xcodebuild -quiet -workspace PawSense.xcworkspace -scheme PawSense -configuration Release -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

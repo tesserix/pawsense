@@ -1,5 +1,47 @@
-pub fn app() -> axum::Router {
-    axum::Router::new()
+use axum::{Json, Router, http::StatusCode, routing::get, routing::post};
+use serde::{Deserialize, Serialize};
+use std::time::Duration;
+use tower_http::{limit::RequestBodyLimitLayer, timeout::TimeoutLayer};
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Species {
+    Dog,
+    Cat,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Clip {
+    species: Species,
+    duration_ms: u32,
+}
+
+#[derive(Serialize)]
+struct Capabilities {
+    analysis_available: bool,
+}
+
+async fn preflight(Json(clip): Json<Clip>) -> Result<Json<Capabilities>, StatusCode> {
+    match clip.species {
+        Species::Dog | Species::Cat if (5000..=30000).contains(&clip.duration_ms) => {
+            Ok(Json(Capabilities {
+                analysis_available: false,
+            }))
+        }
+        _ => Err(StatusCode::UNPROCESSABLE_ENTITY),
+    }
+}
+
+pub fn app() -> Router {
+    Router::new()
+        .route("/health", get(|| async { StatusCode::NO_CONTENT }))
+        .route("/v1/recordings/preflight", post(preflight))
+        .layer(RequestBodyLimitLayer::new(1024))
+        .layer(TimeoutLayer::with_status_code(
+            StatusCode::REQUEST_TIMEOUT,
+            Duration::from_secs(5),
+        ))
 }
 
 #[cfg(test)]
