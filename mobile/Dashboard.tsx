@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Check, ChevronRight, Heart, House, LogOut, Mic, PawPrint, PencilLine, Plus, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react-native'
+import { Check, ChevronRight, Heart, Users, House, LogOut, Mic, PawPrint, PencilLine, Plus, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react-native'
 import { customerColors as c } from './theme'
 import { colors, Portrait, type Pet } from './Pet'
 import { s } from './ui'
 
 const ink = c.charcoal.DEFAULT
 const soft = c.charcoal.soft
-const tabs = ['Home','Pets','Record','Profile'] as const
-const icons = [House, PawPrint, Mic, UserRound]
+const tabs = ['Home','Pets','Record','Community','Profile'] as const
+const icons = [House, PawPrint, Mic, Users, UserRound]
 
 function Row({ icon: Icon, label, onPress }: { icon: LucideIcon, label: string, onPress: () => void }) {
   return <Pressable accessibilityRole="button" style={d.list} onPress={onPress}>
@@ -24,9 +24,9 @@ function Tile({ icon: Icon, label, onPress }: { icon: LucideIcon, label: string,
   </Pressable>
 }
 
-export default function Dashboard({ firstName, provider, pets, pet, select, edit, add, record, exit, account }: {
+export default function Dashboard({ firstName, provider, pets, pet, select, edit, add, record, exit, account, community }: {
   firstName: string, provider: string, pets: Pet[], pet: Pet, select: (p: Pet) => void, edit: () => void,
-  add: () => void, record: () => void, exit: () => void, account: () => void
+  add: () => void, record: () => void, exit: () => void, account: () => void, community?: () => void
 }) {
   const [tab, switchTab] = useState<typeof tabs[number]>('Profile')
   const inset = useSafeAreaInsets()
@@ -73,6 +73,7 @@ export default function Dashboard({ firstName, provider, pets, pet, select, edit
         {tiles}
         {card}
         <Text style={d.section}>My pets</Text>{petList}
+        {community && <Row icon={Users} label="Community" onPress={community} />}
         <Text style={d.section}>Account</Text>
         <Row icon={UserRound} label="Edit account" onPress={account} />
         <Row icon={ShieldCheck} label="Privacy" onPress={() => Alert.alert('Privacy',
@@ -99,10 +100,11 @@ export default function Dashboard({ firstName, provider, pets, pet, select, edit
     </ScrollView>
     <View style={[d.dock, { bottom: inset.bottom + 4 }]}>
       {tabs.map((label, i) => {
+        if (label === 'Community' && !community) return null
         const Icon = icons[i]
         const active = tab === label
         return <Pressable key={label} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active }}
-          style={[d.tab, active && d.active]} onPress={() => label === 'Record' ? record() : switchTab(label)}>
+          style={[d.tab, active && d.active]} onPress={() => label === 'Record' ? record() : label === 'Community' ? community?.() : switchTab(label)}>
           <Icon size={active ? 19 : 21} color={active ? c.coral.DEFAULT : soft} />
           {active && <Text style={{ fontFamily: 'Inter-SemiBold', fontSize: 13, color: c.coral.pressed }}>{label}</Text>}
         </Pressable>

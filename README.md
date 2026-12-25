@@ -23,3 +23,11 @@ Configure COGNITO_ISSUER, COGNITO_CLIENT_ID, COGNITO_JWKS and DATABASE_URL at ru
 ## Delivery
 
 GitHub Actions checks mobile compatibility and types, compiles native targets, checks Rust, and tests tenant isolation on disposable PostgreSQL. Signed builds use the manual TestFlight workflow. Never put credentials, recordings, private design documents or production identifiers in this public repository.
+
+## Community demo
+
+The local iOS and Android builds use two isolated mock owners on the same device. Choose a pet, open Community and use Share. An empty price shares for friendship only. A whole-dollar AUD price adds a demo listing. Sign out, switch providers and share a second pet to request friendship or offer privately. Return to the first account and open Inbox to approve or decline. Acceptance enables private notes. Hiding a pet removes its connections and messages. Sample profiles are read-only participants and cannot reply.
+
+This is an in-memory prototype. Reloading resets all accounts and conversations. No real listing, payment, ownership transfer or cross-device delivery occurs. Release builds exclude the community entry point. See [marketplace safeguards](docs/community.md).
+
+The simulator flows share one temporary session. Run profiles first, then profile-layout, personalize and community in that order. The tests use fictional people and pets.

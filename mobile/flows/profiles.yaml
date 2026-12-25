@@ -30,7 +30,14 @@ appId: com.tesserix.pawsense
 - assertVisible: "Record Mia"
 - scrollUntilVisible:
     element: "Sign out"
-- tapOn: "Sign out"
+- tapOn:
+    text: "Sign out"
+    retryTapIfNoChange: true
+- runFlow:
+    when:
+      visible: "Sign out"
+    commands:
+      - tapOn: "Sign out"
 - tapOn: "Continue with Apple"
 - tapOn:
     id: "field-first-name"
@@ -41,7 +48,14 @@ appId: com.tesserix.pawsense
 - assertNotVisible: "Mia"
 - scrollUntilVisible:
     element: "Sign out"
-- tapOn: "Sign out"
+- tapOn:
+    text: "Sign out"
+    retryTapIfNoChange: true
+- runFlow:
+    when:
+      visible: "Sign out"
+    commands:
+      - tapOn: "Sign out"
 - tapOn: "Continue with Google"
 - assertVisible: "Buddy"
 - assertVisible: "Mia"

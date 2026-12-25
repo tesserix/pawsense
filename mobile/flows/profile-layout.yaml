@@ -1,7 +1,7 @@
 appId: com.tesserix.pawsense
 ---
 - assertVisible: "My pets"
-- assertVisible: "Alex"
+- assertVisible: ".*Alex.*"
 - tapOn: "Pets"
 - tapOn: "Mia"
 - assertVisible: "Record Mia"

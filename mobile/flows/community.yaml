@@ -1,0 +1,48 @@
+appId: com.tesserix.pawsense
+---
+- tapOn: "Buddy"
+- tapOn: "Community"
+- tapOn: "Share"
+- tapOn:
+    id: "field-asking-price-.*"
+- inputText: "450"
+- pressKey: Enter
+- tapOn: "List for sale"
+- tapOn: "Back"
+- scrollUntilVisible:
+    element: "Sign out"
+- tapOn: "Sign out"
+- tapOn: "Continue with Apple"
+- tapOn:
+    id: "field-pet-name"
+- inputText: "Finn"
+- pressKey: Enter
+- scrollUntilVisible:
+    element: "Save pet"
+- tapOn: "Save pet"
+- tapOn: "Community"
+- tapOn: "Share"
+- tapOn: "Share for friendship"
+- tapOn: "For sale"
+- scrollUntilVisible:
+    element: "Add Buddy as a friend"
+- tapOn: "Add Buddy as a friend"
+- assertVisible: "Friend request · pending"
+- tapOn: "Back"
+- scrollUntilVisible:
+    element: "Sign out"
+- tapOn: "Sign out"
+- tapOn: "Continue with Google"
+- tapOn: "Community"
+- tapOn: "Inbox"
+- tapOn: "Accept friend request"
+- assertVisible: "Friend request · accepted"
+- tapOn:
+    id: "field-message"
+- inputText: "Buddy loves puzzle feeders"
+- pressKey: Enter
+- scrollUntilVisible:
+    element: "Send message"
+- tapOn: "Send message"
+- assertVisible: "You · Buddy loves puzzle feeders"
+- tapOn: "Back"

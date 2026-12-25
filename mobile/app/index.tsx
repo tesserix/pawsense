@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react'
 import { Alert, Text, View } from 'react-native'
 import { blank, PetForm, type Pet } from '../Pet'
 import Dashboard from '../Dashboard'
+import CommunityScreen from '../CommunityScreen'
+import { demoCommunity } from '../community'
 import Recorder from '../Recorder'
 import SignIn, { type Session, type Provider } from '../SignIn'
 import { Button, Field, Page, s } from '../ui'
 
 type Account = { firstName: string, pets: Pet[] }
 const demos = new Map<Provider, Account>()
+const localCommunity = __DEV__ ? demoCommunity() : undefined
 const api = process.env.EXPO_PUBLIC_API_URL
 
 export default function Home() {
@@ -24,6 +27,7 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
   const [pets, update] = useState<Pet[]>(demo?.pets ?? [])
   const [selected, select] = useState<Pet | undefined>(demo?.pets[0])
   const [draft, edit] = useState<Pet | undefined>(demo && !demo.pets.length ? blank : undefined)
+  const [community, connect] = useState(false)
   const [recording, record] = useState(false)
   const [busy, wait] = useState(!!token)
   const [error, fail] = useState('')
@@ -84,12 +88,17 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
     }
     const next = method === 'DELETE' ? pets.filter(p => p.id !== pet.id) :
       method === 'POST' ? [...pets, result] : pets.map(p => p.id === pet.id ? result : p)
-    if (__DEV__) demos.set(provider, { firstName, pets: next })
+    if (__DEV__) {
+      demos.set(provider, { firstName, pets: next })
+      if (method === 'DELETE' && localCommunity?.mine(provider, pet.id)) localCommunity.hide(provider, pet.id)
+    }
     update(next)
     select(method === 'DELETE' ? next[0] : result)
     edit(next.length ? undefined : blank)
   }
 
+  if (selected && community && localCommunity) return <CommunityScreen data={localCommunity}
+    owner={provider} pet={selected} back={() => connect(false)} />
   if (selected && recording) return <Recorder pet={selected.name} back={() => record(false)} />
   if (!firstName || editing) return <Page title={editing ? "Edit account" : "Set up account"} back={busy ? undefined : editing ? () => setEditing(false) : exit}>
     {busy ? <Text style={s.copy}>Loading account…</Text> : <>
@@ -108,6 +117,7 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
     ])} />
   if (!selected) return <Page><Button label="Add pet" onPress={() => edit(blank)} /></Page>
   return <Dashboard {...{ firstName, provider, pets, select, exit }} pet={selected}
+    community={localCommunity ? () => connect(true) : undefined}
     add={() => edit(blank)} edit={() => edit(selected)} record={() => record(true)}
     account={() => { type(firstName); setEditing(true) }} />
 }

@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: node --test mobile/clip.test.mjs
+      - run: node --test mobile/*.test.mjs
       - run: cd mobile && npm ci && npx expo install --check && npx tsc --noEmit && npx --yes expo-doctor@latest
   native:
     strategy:
