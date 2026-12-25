@@ -168,8 +168,50 @@ async fn remove(
 
 pub fn routes(state: Accounts) -> Router {
     Router::new()
+        .route("/v1/account", get(account).put(setup))
         .route("/v1/pets", get(list).post(save))
         .route("/v1/pets/{id}", put(save).delete(remove))
         .layer(tower_http::limit::RequestBodyLimitLayer::new(8192))
         .with_state(state)
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Account {
+    first_name: String,
+}
+
+async fn account(State(s): State<Accounts>, owner: Owner) -> Result<Json<Account>, StatusCode> {
+    let mut tx = owner.transaction(&s.pool).await?;
+    let first_name = sqlx::query_scalar("SELECT first_name FROM accounts")
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|_| DB_ERROR)?
+        .ok_or(StatusCode::NO_CONTENT)?;
+    tx.commit().await.map_err(|_| DB_ERROR)?;
+    Ok(Json(Account { first_name }))
+}
+
+async fn setup(
+    State(s): State<Accounts>,
+    owner: Owner,
+    Json(input): Json<Account>,
+) -> Result<Json<Account>, StatusCode> {
+    let first_name = input.first_name.trim();
+    if !(1..=50).contains(&first_name.chars().count()) {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let mut tx = owner.transaction(&s.pool).await?;
+    sqlx::query(
+        "INSERT INTO accounts(first_name) VALUES ($1)
+         ON CONFLICT (owner_id) DO UPDATE SET first_name = excluded.first_name",
+    )
+    .bind(first_name)
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| DB_ERROR)?;
+    tx.commit().await.map_err(|_| DB_ERROR)?;
+    Ok(Json(Account {
+        first_name: first_name.to_owned(),
+    }))
 }

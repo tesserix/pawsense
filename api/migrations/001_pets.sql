@@ -15,3 +15,14 @@ ALTER TABLE pets FORCE ROW LEVEL SECURITY;
 CREATE POLICY only_owner ON pets
   USING (owner_id = nullif(current_setting('app.owner', true), ''))
   WITH CHECK (owner_id = nullif(current_setting('app.owner', true), ''));
+
+CREATE TABLE accounts (
+  owner_id text PRIMARY KEY DEFAULT nullif(current_setting('app.owner', true), ''),
+  first_name text NOT NULL CHECK (length(btrim(first_name)) BETWEEN 1 AND 50)
+);
+
+ALTER TABLE accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE accounts FORCE ROW LEVEL SECURITY;
+CREATE POLICY own_account ON accounts
+  USING (owner_id = nullif(current_setting('app.owner', true), ''))
+  WITH CHECK (owner_id = nullif(current_setting('app.owner', true), ''));

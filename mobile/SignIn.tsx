@@ -1,19 +1,30 @@
 import { exchangeCodeAsync, useAuthRequest } from 'expo-auth-session'
 import { useState } from 'react'
-import { Pressable, Text } from 'react-native'
+import { Text, View } from 'react-native'
+import { PawPrint } from 'lucide-react-native'
+import { Button, Page, s } from './ui'
+import { customerColors as c } from './theme'
 
+export type Provider = 'Google' | 'SignInWithApple'
+export type Session = { provider: Provider, token?: string }
 const host = process.env.EXPO_PUBLIC_COGNITO_DOMAIN
 const discovery = { authorizationEndpoint: host + '/oauth2/authorize', tokenEndpoint: host + '/oauth2/token' }
-const clientId = process.env.EXPO_PUBLIC_CLIENT_ID!
+const clientId = process.env.EXPO_PUBLIC_CLIENT_ID
 const redirectUri = 'pawsense://callback'
+const configured = host?.startsWith('https://') && clientId && process.env.EXPO_PUBLIC_API_URL?.startsWith('https://')
 
-export default function SignIn({ enter }: { enter: (token: string) => void }) {
+function ProviderButton({ provider, enter, pending, setPending }: {
+  provider: Provider, enter: (session: Session) => void, pending?: Provider, setPending: (provider?: Provider) => void
+}) {
   const [error, setError] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [request, , prompt] = useAuthRequest({ clientId, redirectUri, scopes: ['openid'], usePKCE: true }, discovery)
+  const [request, , prompt] = useAuthRequest({
+    clientId: clientId || 'local', redirectUri, scopes: ['openid'], usePKCE: true,
+    extraParams: { identity_provider: provider, prompt: 'login' },
+  }, configured ? discovery : null)
   async function login() {
-    if (!request?.codeVerifier || busy) return
-    setBusy(true)
+    if (__DEV__) return enter({ provider })
+    if (!configured || !request?.codeVerifier || pending || !clientId) return
+    setPending(provider)
     setError(false)
     try {
       const result = await prompt()
@@ -22,18 +33,37 @@ export default function SignIn({ enter }: { enter: (token: string) => void }) {
       const response = await exchangeCodeAsync({
         clientId, redirectUri, code: result.params.code, extraParams: { code_verifier: request.codeVerifier },
       }, discovery)
-      enter(response.accessToken)
+      if (!response.accessToken) throw Error()
+      enter({ provider, token: response.accessToken })
     } catch {
       setError(true)
     } finally {
-      setBusy(false)
+      setPending()
     }
   }
+  const apple = provider === 'SignInWithApple'
   return <>
-    <Pressable disabled={busy || !request} accessibilityRole="button" onPress={login}
-      style={{ padding: 18, backgroundColor: '#222222', borderRadius: 12 }}>
-      <Text style={{ color: 'white', textAlign: 'center', fontWeight: '600' }}>{busy ? 'Signing in…' : 'Sign in'}</Text>
-    </Pressable>
-    {error && <Text>Sign-in failed. Please try again.</Text>}
+    <Button label={apple ? 'Continue with Apple' : 'Continue with Google'} variant={apple ? 'apple' : 'primary'}
+      disabled={!__DEV__ && (!configured || !request || (!!pending && pending !== provider))}
+      loading={pending === provider} onPress={login} />
+    {error && <Text style={s.error}>Sign-in failed. Please try again.</Text>}
   </>
+}
+
+export default function SignIn({ enter }: { enter: (session: Session) => void }) {
+  const [pending, setPending] = useState<Provider>()
+  return <Page>
+    <View style={{ flex: 1, justifyContent: 'center', gap: 16, padding: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 20 }}>
+        <PawPrint size={28} color={c.coral.DEFAULT} fill={c.coral.tint} />
+        <Text style={s.heading}>PawSense</Text>
+      </View>
+      <Text accessibilityRole="header" style={s.display}>Welcome to PawSense</Text>
+      <Text style={[s.copy, { marginBottom: 16 }]}>Sign in to create and manage your pets’ profiles.</Text>
+      {(['SignInWithApple','Google'] as const).map(provider =>
+        <ProviderButton key={provider} {...{ provider, enter, pending, setPending }} />)}
+      <Text style={s.hint}>{__DEV__ ? 'Local test · Both buttons use demo accounts. No personal sign-in is required.' :
+        configured ? 'You’ll return here after signing in.' : 'Sign-in is unavailable. Please try again later.'}</Text>
+    </View>
+  </Page>
 }

@@ -8,6 +8,8 @@ Proceed with recording usability and research. Hold interpretation claims, paid 
 
 The requested Expo, Rust and AWS stack replaces the proposed Flutter, Go and GKE stack. Keep one API and a separate worker when inference is validated. The first experiment needs neither a streaming platform nor an LLM.
 
+A [peer-reviewed dog bark study](https://doi.org/10.1007/s10071-007-0129-9) used more than 6,000 barks across six situations. It reported 43% situation classification and 52% individual identification. These results support testing for an acoustic signal and warn that identity can confound context. Neither number is a PawSense benchmark or directly comparable with the proposed macro F1 gates.
+
 ## Evidence to collect
 
 1. Recruit consenting dog and cat households with rights for the intended commercial use. Record multiple sessions per animal across rooms, devices, ages and breeds. Include speech, silence, TV, mixed animals, unfamiliar species and microphone clipping as negatives. Do not include identifiable bystanders. Record device and environment separately so nuisance cues can be tested.
@@ -40,6 +42,6 @@ For a future upload, authorize the pet before issuing a short-lived object URL. 
 
 Use an Apple team with the bundle ID registered, an App Store Connect record and a linked EAS project. Configure the protected testflight environment with EXPO_OWNER, EAS_PROJECT_ID and ASC_APP_ID. Provision a narrowly scoped EXPO_TOKEN through approved secret delivery. Configure EAS signing and App Store Connect submission credentials outside Git. Require a green commit, privacy review, icon, support and privacy URLs, app encryption answers, beta notes, contact and review access before manual dispatch.
 
-Verify the signed archive and processing in App Store Connect. Create an internal group first, then an external group, add the build and submit for Beta App Review. Enable a capped public link only after approval. Test cold install, permissions, two accounts, profile switching, deletion and expired sessions. Android internal testing separately requires a signed AAB and Play Console configuration.
+Verify the signed archive and processing in App Store Connect. Create an internal group first, then an external group, add the build and submit for Beta App Review. Enable a capped public link only after approval. Test cold install, permissions, two accounts, profile switching, deletion and expired sessions. Check the [Android target policy](https://developer.android.com/google/play/requirements/target-sdk) at submission. The initial debug binary targets API 36 and supports API 24 onward. Android internal testing separately requires a signed AAB and Play Console configuration.
 
 References: [Apple SDK requirements](https://developer.apple.com/news/upcoming-requirements/), [external testers](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/), [Expo SDK](https://docs.expo.dev/versions/latest/), [EAS Submit](https://docs.expo.dev/submit/ios/), [Cognito JWT validation](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html), [RDS VPC placement](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.WorkingWithRDSInstanceinaVPC.html).

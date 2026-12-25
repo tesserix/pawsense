@@ -2,23 +2,40 @@ appId: com.tesserix.pawsense
 ---
 - launchApp:
     clearState: true
-- tapOn: "Try on this device"
-- tapOn: "Pet name"
+- tapOn: "Continue with Google"
+- tapOn:
+    id: "field-first-name"
+- inputText: "Alex"
+- tapOn: "Continue"
+- assertVisible: "Add pet"
+- tapOn:
+    id: "field-pet-name"
 - inputText: "Buddy"
-- hideKeyboard
+- tapOn: "Save pet"
 - tapOn: "Add pet"
-- tapOn: "New pet"
 - tapOn: "Cat"
-- tapOn: "Pet name"
+- assertVisible: "Add pet"
+- tapOn:
+    id: "field-pet-name"
 - inputText: "Mia"
-- hideKeyboard
-- tapOn: "Add pet"
+- tapOn: "Save pet"
 - assertVisible: "Mia"
 - tapOn: "Buddy"
 - assertVisible: "Record Buddy"
 - tapOn: "Mia"
 - assertVisible: "Record Mia"
-- tapOn: "End preview"
-- tapOn: "Try on this device"
+- scrollUntilVisible:
+    element: "Sign out"
+- tapOn: "Sign out"
+- tapOn: "Continue with Apple"
+- tapOn:
+    id: "field-first-name"
+- inputText: "Lee"
+- tapOn: "Continue"
+- assertVisible: "Add pet"
 - assertNotVisible: "Buddy"
 - assertNotVisible: "Mia"
+- tapOn: "Sign out"
+- tapOn: "Continue with Google"
+- assertVisible: "Buddy"
+- assertVisible: "Mia"

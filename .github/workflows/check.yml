@@ -75,7 +75,7 @@ jobs:
         env:
           PGPORT: ${{ job.services.postgres.ports[5432] }}
         run: |
-          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c 'CREATE ROLE app LOGIN; GRANT SELECT, INSERT, UPDATE, DELETE ON pets TO app'
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c 'CREATE ROLE app LOGIN; GRANT SELECT, INSERT, UPDATE, DELETE ON pets TO app; GRANT SELECT, INSERT, UPDATE ON accounts TO app'
           python3 -m venv "$RUNNER_TEMP/check"
           "$RUNNER_TEMP/check/bin/pip" install 'PyJWT[crypto]>=2.10,<3'
           cargo build
