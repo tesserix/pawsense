@@ -71,6 +71,12 @@ Resources:
           SourceSecurityGroupId: !Ref ApiGroup
   Database:
     Type: AWS::RDS::DBInstance
+    # CloudFormation dynamic references do not support OpenBao. The protected
+    # deployer must supply a masked bootstrap value directly from OpenBao.
+    Metadata:
+      cfn-lint:
+        config:
+          ignore_checks: [W1011]
     DependsOn: [RoutesA, RoutesB]
     DeletionPolicy: Snapshot
     UpdateReplacePolicy: Snapshot
