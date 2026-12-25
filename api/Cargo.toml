@@ -1,0 +1,13 @@
+[package]
+name = "pawsense"
+edition = "2024"
+version = "0.1.0"
+
+[dependencies]
+axum = "0.8"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "net"] }
+tower-http = { version = "0.6", features = ["timeout", "limit"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }

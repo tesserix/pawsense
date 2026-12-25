@@ -1,0 +1,11 @@
+graft/
+node_modules/
+.expo/
+mobile/ios/
+mobile/android/
+target/
+.env*
+*.p8
+*.p12
+*.mobileprovision
+.DS_Store
