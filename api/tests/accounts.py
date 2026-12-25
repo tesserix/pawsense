@@ -61,9 +61,14 @@ try:
     request(bob, "PUT", route="account", data={"first_name": "Lee"})
     assert request(alice, route="account") == {"first_name": "Alex"}
     dog = {"name": "Pip", "species": "dog"}
-    cat = {"name": "Pip", "species": "cat"}
+    cat = {"name": "Pip", "species": "cat", "color": "mint", "favorite": "Window naps",
+           "characteristics": "Curious, Gentle", "birth_date": "2020-02-29"}
+    request(alice, "POST", data={**cat, "color": "invalid"}, expected=422)
+    request(alice, "POST", data={**cat, "birth_date": "2021-02-29"}, expected=422)
+    request(alice, "POST", data={**cat, "photo": "file:///private"}, expected=422)
     first = request(alice, "POST", data=dog)
     second = request(alice, "POST", data=cat)
+    assert all(second[k] == v for k, v in cat.items())
     assert len(request(alice)) == 2 and first["id"] != second["id"]
     assert request(bob) == []
     path = "/" + first["id"]
