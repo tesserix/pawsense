@@ -71,3 +71,17 @@ jobs:
       - env:
           PGPORT: ${{ job.services.postgres.ports[5432] }}
         run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f api/migrations/001_pets.sql -f api/tests/isolation.sql
+      - working-directory: api
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c 'CREATE ROLE app LOGIN; GRANT SELECT, INSERT, UPDATE, DELETE ON pets TO app'
+          python3 -m venv "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check/bin/pip" install 'PyJWT[crypto]>=2.10,<3'
+          cargo build
+          DATABASE_URL="postgresql://app@localhost:$PGPORT/postgres" "$RUNNER_TEMP/check/bin/python" tests/accounts.py
+  data-template:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run cfn-lint infra/data.yaml -r ap-south-1

@@ -1,0 +1,95 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: PawSense private data tier in an existing VPC
+Parameters:
+  Vpc:
+    Type: AWS::EC2::VPC::Id
+  FirstZone:
+    Type: AWS::EC2::AvailabilityZone::Name
+  SecondZone:
+    Type: AWS::EC2::AvailabilityZone::Name
+  FirstCidr:
+    Type: String
+  SecondCidr:
+    Type: String
+  ApiGroup:
+    Type: AWS::EC2::SecurityGroup::Id
+  BootstrapPassword:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    MaxLength: 128
+Rules:
+  SeparateZones:
+    Assertions:
+      - Assert: !Not [!Equals [!Ref FirstZone, !Ref SecondZone]]
+        AssertDescription: Database subnets must span two availability zones
+Resources:
+  SubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Ref FirstZone
+      CidrBlock: !Ref FirstCidr
+      MapPublicIpOnLaunch: false
+      Tags: [{Key: Name, Value: pawsense-db-a}]
+  SubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Ref SecondZone
+      CidrBlock: !Ref SecondCidr
+      MapPublicIpOnLaunch: false
+      Tags: [{Key: Name, Value: pawsense-db-b}]
+  LocalRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+  RoutesA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref LocalRoutes
+      SubnetId: !Ref SubnetA
+  RoutesB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref LocalRoutes
+      SubnetId: !Ref SubnetB
+  DatabaseNetwork:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: PawSense isolated database subnets
+      SubnetIds: [!Ref SubnetA, !Ref SubnetB]
+  DatabaseGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: PostgreSQL from PawSense API only
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !Ref ApiGroup
+  Database:
+    Type: AWS::RDS::DBInstance
+    DependsOn: [RoutesA, RoutesB]
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: postgres
+      EngineVersion: '17'
+      DBName: pawsense
+      DBInstanceClass: db.t4g.small
+      MasterUsername: pawsense_bootstrap
+      MasterUserPassword: !Ref BootstrapPassword
+      DBSubnetGroupName: !Ref DatabaseNetwork
+      VPCSecurityGroups: [!GetAtt DatabaseGroup.GroupId]
+      MultiAZ: true
+      PubliclyAccessible: false
+      StorageEncrypted: true
+      StorageType: gp3
+      AllocatedStorage: '30'
+      BackupRetentionPeriod: 14
+      CopyTagsToSnapshot: true
+      DeletionProtection: true
+      AutoMinorVersionUpgrade: true
+      Tags: [{Key: Product, Value: pawsense}]
