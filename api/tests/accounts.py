@@ -23,9 +23,9 @@ def token(**changes):
     return jwt.encode({**claims, **changes}, key, algorithm="RS256", headers={"kid": "ci"})
 
 
-def request(bearer, method="GET", suffix="", data=None, expected=200):
+def request(bearer, method="GET", suffix="", data=None, expected=200, route="pets"):
     req = urllib.request.Request(
-        "http://127.0.0.1:8080/v1/pets" + suffix,
+        "http://127.0.0.1:8080/v1/" + route + suffix,
         data=json.dumps(data).encode() if data is not None else None,
         headers={"Authorization": "Bearer " + bearer, "Content-Type": "application/json"},
         method=method,
@@ -52,6 +52,14 @@ try:
     for bad in ["", token(exp=1), token(client_id="other"), token(iss="other"), token(token_use="id")]:
         request(bad, expected=401)
     alice, bob = token(), token()
+    request(alice, route="account", expected=204)
+    request(alice, "PUT", route="account", data={"first_name": "  "}, expected=422)
+    request(alice, "PUT", route="account", data={"first_name": "Alex", "email": "x"}, expected=422)
+    request(alice, "PUT", route="account", data={"first_name": " Alex "})
+    assert request(alice, route="account") == {"first_name": "Alex"}
+    request(bob, route="account", expected=204)
+    request(bob, "PUT", route="account", data={"first_name": "Lee"})
+    assert request(alice, route="account") == {"first_name": "Alex"}
     dog = {"name": "Pip", "species": "dog"}
     cat = {"name": "Pip", "species": "cat"}
     first = request(alice, "POST", data=dog)
