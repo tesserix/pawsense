@@ -1,3 +1,4 @@
+pub mod pets;
 use axum::{Json, Router, http::StatusCode, routing::get, routing::post};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
