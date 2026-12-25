@@ -11,6 +11,8 @@ appId: com.tesserix.pawsense
 - tapOn:
     id: "field-pet-name"
 - inputText: "Buddy"
+- scrollUntilVisible:
+    element: "Save pet"
 - tapOn: "Save pet"
 - tapOn: "Add pet"
 - tapOn: "Cat"
@@ -18,6 +20,8 @@ appId: com.tesserix.pawsense
 - tapOn:
     id: "field-pet-name"
 - inputText: "Mia"
+- scrollUntilVisible:
+    element: "Save pet"
 - tapOn: "Save pet"
 - assertVisible: "Mia"
 - tapOn: "Buddy"
@@ -35,6 +39,8 @@ appId: com.tesserix.pawsense
 - assertVisible: "Add pet"
 - assertNotVisible: "Buddy"
 - assertNotVisible: "Mia"
+- scrollUntilVisible:
+    element: "Sign out"
 - tapOn: "Sign out"
 - tapOn: "Continue with Google"
 - assertVisible: "Buddy"

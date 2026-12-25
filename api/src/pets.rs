@@ -85,6 +85,8 @@ struct Profile {
     birth_date: Option<NaiveDate>,
     routines: Option<String>,
     characteristics: Option<String>,
+    favorite: Option<String>,
+    color: Option<String>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -96,6 +98,8 @@ struct Pet {
     birth_date: Option<NaiveDate>,
     routines: Option<String>,
     characteristics: Option<String>,
+    favorite: Option<String>,
+    color: Option<String>,
 }
 
 async fn list(State(s): State<Accounts>, owner: Owner) -> Result<Json<Vec<Pet>>, StatusCode> {
@@ -116,6 +120,11 @@ async fn save(
 ) -> Result<Json<Pet>, StatusCode> {
     if !(1..=80).contains(&p.name.trim().chars().count())
         || !matches!(p.species.as_str(), "dog" | "cat")
+        || p.favorite.as_ref().is_some_and(|x| x.chars().count() > 160)
+        || !matches!(
+            p.color.as_deref(),
+            None | Some("rose" | "honey" | "mint" | "sky" | "lilac")
+        )
         || p.birth_date
             .is_some_and(|d| d > chrono::Utc::now().date_naive())
     {
@@ -123,11 +132,11 @@ async fn save(
     }
     let mut tx = owner.transaction(&s.pool).await?;
     let sql = if id.is_some() {
-        "UPDATE pets SET name=$1,species=$2,breed=$3,birth_date=$4,routines=$5,characteristics=$6
-         WHERE id=$7 RETURNING *"
+        "UPDATE pets SET name=$1,species=$2,breed=$3,birth_date=$4,routines=$5,characteristics=$6,
+         favorite=$7,color=$8 WHERE id=$9 RETURNING *"
     } else {
-        "INSERT INTO pets(name,species,breed,birth_date,routines,characteristics)
-         VALUES ($1,$2,$3,$4,$5,$6) RETURNING *"
+        "INSERT INTO pets(name,species,breed,birth_date,routines,characteristics,favorite,color)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *"
     };
     let mut query = sqlx::query_as::<_, Pet>(sql)
         .bind(p.name.trim())
@@ -135,7 +144,9 @@ async fn save(
         .bind(p.breed)
         .bind(p.birth_date)
         .bind(p.routines)
-        .bind(p.characteristics);
+        .bind(p.characteristics)
+        .bind(p.favorite)
+        .bind(p.color);
     if let Some(Path(id)) = id {
         query = query.bind(id);
     }

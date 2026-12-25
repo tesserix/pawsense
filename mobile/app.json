@@ -27,7 +27,15 @@
           "enableBackgroundPlayback": false
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": false,
+          "microphonePermission": "Record a short pet sound on this device when you tap Record.",
+          "photosPermission": "Choose a photo for your pet profile."
+        }
+      ]
     ]
   }
 }

@@ -7,6 +7,8 @@ CREATE TABLE pets (
 
 ALTER TABLE pets ADD COLUMN breed text, ADD COLUMN birth_date date,
   ADD COLUMN routines text, ADD COLUMN characteristics text,
+  ADD COLUMN favorite varchar(160),
+  ADD COLUMN color text CHECK (color IN ('rose','honey','mint','sky','lilac')),
   ADD CONSTRAINT valid_name CHECK (length(btrim(name)) BETWEEN 1 AND 80),
   ADD CONSTRAINT owner_pet UNIQUE (owner_id, id);
 

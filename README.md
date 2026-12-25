@@ -10,6 +10,8 @@ One signed-in account owns zero or more pets. Each profile has an independent UU
 
 The Expo app uses a subset of fe3dr customer design tokens. Configure EXPO_PUBLIC_API_URL, EXPO_PUBLIC_CLIENT_ID and EXPO_PUBLIC_COGNITO_DOMAIN in the EAS environment. Use HTTPS origins without a trailing slash. Register pawsense://callback for authorization code with PKCE on a dedicated Cognito public client. No mobile client secret. Enable Google and SignInWithApple as federated providers and request only openid. Without configuration release sign-in is disabled. Local sign-out clears the app state. Hosted browser SSO may still be active.
 
+Profiles support an optional birthday, breed, personality, favorite things, color and a session-only local picture. Photo paths never enter the API. Each pet gets an illustration if no photo is selected.
+
 ## API
 
 The Rust service binds port 8080. GET /health returns 204. POST /v1/recordings/preflight accepts only species and duration_ms and reports analysis unavailable. It never accepts audio. The mobile microphone test runs independently on device.

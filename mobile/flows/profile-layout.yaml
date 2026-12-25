@@ -1,0 +1,13 @@
+appId: com.tesserix.pawsense
+---
+- assertVisible: "My pets"
+- assertVisible: "Alex"
+- tapOn: "Pets"
+- tapOn: "Mia"
+- assertVisible: "Record Mia"
+- tapOn: "Profile"
+- tapOn: "Edit pet"
+- assertVisible: "Edit profile"
+- tapOn: "Back"
+- tapOn: "Buddy"
+- assertVisible: "Record Buddy"
