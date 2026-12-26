@@ -89,10 +89,15 @@ Resources:
                 Condition:
                   StringEquals: {iam:PassedToService: ecs-tasks.amazonaws.com}
               - Effect: Allow
-                Action: [ecs:RegisterTaskDefinition, ecs:CreateService, ecs:UpdateService, ecs:DescribeServices, ecs:ListTagsForResource, ecs:TagResource]
+                Action: [ecs:RegisterTaskDefinition, ecs:CreateService, ecs:UpdateService, ecs:DescribeServices, ecs:ListServiceDeployments, ecs:ListTagsForResource, ecs:TagResource]
                 Resource:
                   - !Sub 'arn:aws:ecs:ap-south-1:${AWS::AccountId}:service/pawsense-production/pawsense-production-api'
                   - !Sub 'arn:aws:ecs:ap-south-1:${AWS::AccountId}:task-definition/pawsense-production-api:*'
+              - Effect: Allow
+                Action: [ecs:DescribeServiceDeployments, ecs:DescribeServiceRevisions]
+                Resource:
+                  - !Sub 'arn:aws:ecs:ap-south-1:${AWS::AccountId}:service-deployment/pawsense-production/pawsense-production-api/*'
+                  - !Sub 'arn:aws:ecs:ap-south-1:${AWS::AccountId}:service-revision/pawsense-production/pawsense-production-api/*'
               - Effect: Allow
                 Action: ssm:GetParameter
                 Resource:
