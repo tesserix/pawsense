@@ -1,7 +1,9 @@
+import { File, Paths } from 'expo-file-system'
+import { deviceDrafts, draftPhoto, petFormKey, removePhoto } from './deviceDrafts'
 import ProfilePicker from './ProfilePicker'
 import { breedsFor, countryCode, countryName, countryNames, regionsFor } from './profile'
 import { useState } from 'react'
-import { Image, Pressable, Text, View } from 'react-native'
+import { Alert, Image, Pressable, Text, View } from 'react-native'
 import { Check, Camera } from 'lucide-react-native'
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg'
 import { Button, Choice, Field, Page, s } from './ui'
@@ -45,15 +47,55 @@ function ViewEye({ x }: { x: number }) {
   </>
 }
 
-export function PetForm({ initial, first, busy, error, close, save, remove }: {
-  initial: Pet, first?: string, busy: boolean, error: string, close: () => void,
+export function PetForm({ owner, initial, first, busy, error, close, save, remove }: {
+  owner: string, initial: Pet, first?: string, busy: boolean, error: string, close: () => void,
   save: (p: Pet) => void, remove: () => void
 }) {
-  const [pet, change] = useState(initial)
+  const drafts = deviceDrafts(owner)
+  const form = petFormKey(initial.id)
+  const [restored] = useState(() => drafts.read<{ pet: Pet, date: string, hasPhoto: boolean }>(form))
+  const [pet, change] = useState<Pet>(() => {
+    if (!restored) return initial
+    const image = draftPhoto(owner, form)
+    return { ...restored.pet, id: initial.id, photo: restored.hasPhoto && image.exists ? image.uri : undefined }
+  })
+  const [dirty, mark] = useState(!!restored)
+  const [stored, saved] = useState(true)
   const [warning, warn] = useState('')
-  const [date, setDate] = useState(initial.birth_date?.split('-').reverse().join('/') ?? '')
+  const originalDate = initial.birth_date?.split('-').reverse().join('/') ?? ''
+  const [date, setDate] = useState(restored?.date ?? originalDate)
   const traits = pet.characteristics?.split(', ').filter(Boolean) ?? []
-  function patch(values: Partial<Pet>) { change(p => ({ ...p, ...values })) }
+  function patch(values: Partial<Pet>, birthday = date) {
+    const next = { ...pet, ...values }
+    change(next)
+    setDate(birthday)
+    mark(true)
+    warn('')
+    try {
+      const image = draftPhoto(owner, form)
+      if (next.photo && next.photo !== image.uri && (values.photo || !image.exists)) {
+        new File(next.photo).copySync(image, { overwrite: true })
+      }
+      if (!next.photo && image.exists) image.delete()
+      saved(drafts.save(form, { pet: { ...next, photo: undefined }, date: birthday, hasPhoto: !!next.photo }))
+    } catch { saved(false) }
+  }
+  function discard() {
+    Alert.alert('Discard this draft?', 'Your saved profile will stay unchanged.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: () => {
+        try {
+          if (!drafts.clear(form)) throw Error()
+          removePhoto(owner, form)
+          change(initial)
+          setDate(originalDate)
+          mark(false)
+          saved(true)
+          warn('')
+        } catch { warn('Could not discard the draft. Try again.') }
+      } },
+    ])
+  }
   async function photo() {
     try {
       const picker = await import('expo-image-picker')
@@ -69,9 +111,21 @@ export function PetForm({ initial, first, busy, error, close, save, remove }: {
       return
     }
     warn('')
-    save({ ...pet, name: pet.name.trim(), birth_date: birth || null })
+    let photo = pet.photo
+    if (photo && photo === draftPhoto(owner, form).uri) {
+      try {
+        const temp = new File(Paths.cache, 'portrait-' + Date.now() + '.jpg')
+        new File(photo).copySync(temp)
+        photo = temp.uri
+      } catch { warn('Could not restore the photo. Choose it again.'); return }
+    }
+    save({ ...pet, photo, name: pet.name.trim(), birth_date: birth || null })
   }
   return <Page title={pet.id ? 'Edit profile' : 'Add pet'} back={first || busy ? undefined : close}>
+    {dirty && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <Text style={[stored ? s.hint : s.error, { flex: 1 }]}>{stored ? 'Draft saved on this device' : 'Couldn’t save draft. Keep this form open.'}</Text>
+      <Button label="Discard draft" variant="ghost" onPress={discard} disabled={busy} />
+    </View>}
     {first && <Text style={s.copy}>Hi {first}, let’s meet your first pet.</Text>}
     <View style={{ alignItems: 'center', gap: 6 }}>
       <Portrait pet={pet} size={88} />
@@ -79,7 +133,7 @@ export function PetForm({ initial, first, busy, error, close, save, remove }: {
         <Camera size={16} color={c.coral.pressed} /><Text style={[s.label, { color: c.coral.pressed }]}>{pet.photo ? 'Change photo' : 'Add photo'}</Text>
       </Pressable>
       {pet.photo && <Button variant="ghost" label="Use illustration" onPress={() => patch({ photo: undefined })} />}
-      <Text style={s.hint}>Photos stay on this device for this session.</Text>
+      <Text style={s.hint}>Photos stay on this device.</Text>
       <View style={{ flexDirection: 'row' }} accessibilityRole="radiogroup">
         {(Object.keys(colors) as (keyof typeof colors)[]).map(color =>
           <Pressable key={color} accessibilityRole="radio" accessibilityLabel={color} accessibilityState={{ checked: pet.color === color }}
@@ -104,7 +158,7 @@ export function PetForm({ initial, first, busy, error, close, save, remove }: {
       }} />
     {!!regionsFor(pet.country).length && <ProfilePicker label="State or region" value={pet.region}
       options={regionsFor(pet.country)} select={region => patch({ region })} />}
-    <Field label="Birthday (optional)" placeholder="DD/MM/YYYY" value={date} change={setDate} limit={10} />
+    <Field label="Birthday (optional)" placeholder="DD/MM/YYYY" value={date} change={value => patch({}, value)} limit={10} />
     <Text style={s.label}>What’s {pet.name.trim() || 'your pet'} like?</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {['Playful','Gentle','Curious','Shy','Chatty','Cuddly'].map(trait => {
@@ -120,6 +174,7 @@ export function PetForm({ initial, first, busy, error, close, save, remove }: {
     {!!(warning || error) && <Text accessibilityRole="alert" style={s.error}>{warning || error}</Text>}
     <Button label={pet.id ? 'Save changes' : 'Save pet'} loading={busy} disabled={!pet.name.trim()} onPress={submit} />
     {!!pet.id && <Button label="Delete pet" variant="delete" disabled={busy} onPress={remove} />}
-    {!!first && <Button label="Sign out" variant="ghost" onPress={close} disabled={busy} />}
+    {dirty && <Button label="Save draft and exit" variant="secondary" onPress={close} disabled={busy || !stored} />}
+    {!!first && !dirty && <Button label="Sign out" variant="ghost" onPress={close} disabled={busy} />}
   </Page>
 }

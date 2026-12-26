@@ -25,8 +25,8 @@ function Tile({ icon: Icon, label, onPress }: { icon: LucideIcon, label: string,
   </Pressable>
 }
 
-export default function Dashboard({ username, provider, pets, pet, select, edit, add, record, exit, account, community, feed, observe }: {
-  username: string, provider: string, pets: Pet[], pet: Pet, select: (p: Pet) => void, edit: () => void,
+export default function Dashboard({ pending, username, provider, pets, pet, select, edit, add, record, exit, account, community, feed, observe }: {
+  pending: { add: boolean, edit: boolean, account: boolean }, username: string, provider: string, pets: Pet[], pet: Pet, select: (p: Pet) => void, edit: () => void,
   add: () => void, record: () => void, exit: () => void, account: () => void, observe: () => void, community?: () => void, feed?: ReactNode
 }) {
   const [tab, switchTab] = useState<typeof tabs[number] | 'Story'>(feed ? 'Home' : 'Profile')
@@ -56,8 +56,8 @@ export default function Dashboard({ username, provider, pets, pet, select, edit,
     </Pressable>)}
   </View>
   const tiles = <View style={d.tiles}>
-    <Tile label="Add pet" icon={Plus} onPress={add} />
-    <Tile label="Edit pet" icon={PencilLine} onPress={edit} />
+    <Tile label={pending.add ? 'Resume draft' : 'Add pet'} icon={Plus} onPress={add} />
+    <Tile label={pending.edit ? 'Resume edits' : 'Edit pet'} icon={PencilLine} onPress={edit} />
     <Tile label="Pet story" icon={Heart} onPress={() => switchTab('Story')} />
   </View>
   return <SafeAreaView edges={['top','left','right']} style={s.page}>
@@ -77,7 +77,7 @@ export default function Dashboard({ username, provider, pets, pet, select, edit,
         <Row icon={Video} label="Body language" onPress={observe} />
         {community && <Row icon={Users} label="Community" onPress={community} />}
         <Text style={d.section}>Account</Text>
-        <Row icon={UserRound} label="Edit account" onPress={account} />
+        <Row icon={UserRound} label={pending.account ? 'Resume username draft' : 'Edit account'} onPress={account} />
         <Row icon={ShieldCheck} label="Privacy" onPress={() => Alert.alert('Privacy',
           (feed ? 'Demo profiles stay in memory until the app reloads. ' : 'Your account stores your username and pet profiles. ') +
           'Profile photos stay on this device. Body language analysis sends six stills only after consent. The microphone test discards the clip after recording. No training or sound analysis is enabled.')} />
@@ -97,7 +97,7 @@ export default function Dashboard({ username, provider, pets, pet, select, edit,
         {!!pet.characteristics && <><Text style={d.section}>Personality</Text><Text style={d.detail}>{pet.characteristics}</Text></>}
         {!!pet.favorite && <><Text style={d.section}>Favorite things</Text><Text style={d.detail}>{pet.favorite}</Text></>}
         <Row icon={Video} label="Body language" onPress={observe} />
-        <Row icon={PencilLine} label="Edit profile" onPress={edit} />
+        <Row icon={PencilLine} label={pending.edit ? 'Resume profile edits' : 'Edit profile'} onPress={edit} />
         {card}
         <Text style={d.section}>My pets</Text>{petList}
       </>}

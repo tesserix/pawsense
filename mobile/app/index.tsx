@@ -1,3 +1,4 @@
+import { deviceDrafts, petFormKey, removePhoto } from '../deviceDrafts'
 import { availableInDemo, validUsername } from '../profile'
 import { useEffect, useState } from 'react'
 import { Alert, Text, View } from 'react-native'
@@ -23,11 +24,18 @@ export default function Home() {
   return <Profiles {...session} exit={() => set(undefined)} />
 }
 
-function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
+function Profiles({ token, owner, provider, exit }: Session & { exit: () => void }) {
   const demo = demoMode ? demos.get(provider) : undefined
   const [username, identify] = useState(demo?.username ?? '')
   const [editing, setEditing] = useState(false)
-  const [name, type] = useState('')
+  const drafts = deviceDrafts(owner)
+  const [name, type] = useState(() => drafts.read<string>('username') ?? '')
+  const [stored, savedDraft] = useState(true)
+  function changeName(value: string) {
+    type(value)
+    fail('')
+    savedDraft(value && value !== username ? drafts.save('username', value) : drafts.clear('username'))
+  }
   const [pets, update] = useState<Pet[]>(demo?.pets ?? [])
   const [selected, select] = useState<Pet | undefined>(demo?.pets[0])
   const [draft, edit] = useState<Pet | undefined>(demo && !demo.pets.length ? blank : undefined)
@@ -81,7 +89,10 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
       demos.set(provider, { username: next, pets })
     } else {
       await request('account', 'PUT', { username: next })
-      if (!username) return load()
+    }
+    if (!drafts.clear('username')) Alert.alert('Username saved', 'Could not clear the local draft.')
+    if (!demoMode && !username) {
+      return load()
     }
     identify(next)
     setEditing(false)
@@ -97,6 +108,11 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
       const saved = await request(path, method, method === 'DELETE' ? undefined : { ...pet, id: undefined, photo: undefined })
       if (saved) result = { ...saved, photo: pet.photo }
     }
+    const key = petFormKey(pet.id)
+    try {
+      if (!drafts.clear(key)) throw Error()
+      removePhoto(owner, key)
+    } catch { Alert.alert('Profile updated', 'Could not clear the local draft.') }
     const next = method === 'DELETE' ? pets.filter(p => p.id !== pet.id) :
       method === 'POST' ? [...pets, result] : pets.map(p => p.id === pet.id ? result : p)
     if (demoMode) {
@@ -116,26 +132,36 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
   if (!username || editing) return <Page title={editing ? "Edit account" : "Set up account"} back={busy ? undefined : editing ? () => setEditing(false) : exit}>
     {busy ? <Text style={s.copy}>Loading account…</Text> : <>
       <Text style={s.heading}>Choose a unique username</Text>
-      <Field label="Username" placeholder="Sammy" value={name} change={value => { type(value); fail('') }} limit={24} autoCapitalize="none" />
+      <Field label="Username" placeholder="Sammy" value={name} change={changeName} limit={24} autoCapitalize="none" />
       <Text style={s.hint}>Use 3–24 letters, numbers or underscores. Start with a letter or number. Uppercase and lowercase count as the same username.</Text>
+      {!stored ? <Text style={s.error}>Draft couldn’t be saved on this device.</Text> :
+        !!name && name !== username && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={s.hint}>Draft saved on this device</Text>
+          <Button variant="ghost" label="Discard" onPress={() => { changeName(''); type(username) }} />
+        </View>}
       {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
       <Button label={editing ? "Save changes" : "Continue"} disabled={!validUsername(name)} onPress={() => run(createAccount)} />
       {!!error && error !== taken && <Button label="Retry loading account" variant="ghost" onPress={() => run(load)} />}
     </>}
   </Page>
 
-  if (draft) return <PetForm initial={draft} first={pets.length ? undefined : username} busy={busy} error={error}
+  if (draft) return <PetForm key={petFormKey(draft.id)} owner={owner} initial={draft} first={pets.length ? undefined : username} busy={busy} error={error}
     close={pets.length ? () => edit(undefined) : exit}
     save={pet => run(() => sync(pet.id ? 'PUT' : 'POST', pet))}
     remove={() => Alert.alert('Delete ' + draft.name + '?', 'This permanently removes this pet profile.', [
       { text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => run(() => sync('DELETE', draft)) },
     ])} />
   if (!selected) return <Page><Button label="Add pet" onPress={() => edit(blank)} /></Page>
-  return <Dashboard {...{ username, provider, pets, select, exit }} pet={selected}
+  const pending = {
+    add: !!drafts.read('new'),
+    edit: !!drafts.read(petFormKey(selected.id)),
+    account: !!drafts.read('username'),
+  }
+  return <Dashboard pending={pending} {...{ username, provider, pets, select, exit }} pet={selected}
     observe={() => observe(true)}
     feed={localCommunity && <Feed key={selected.id} data={localCommunity} owner={provider} pet={selected}
       pets={pets} select={select} community={() => connect(true)} />}
     community={localCommunity ? () => connect(true) : undefined}
-    add={() => edit(blank)} edit={() => edit(selected)} record={() => record(true)}
-    account={() => { type(username); setEditing(true) }} />
+    add={() => { fail(''); edit(blank) }} edit={() => { fail(''); edit(selected) }} record={() => record(true)}
+    account={() => { type(drafts.read<string>('username') ?? username); fail(''); setEditing(true) }} />
 }

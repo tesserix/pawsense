@@ -7,7 +7,7 @@ import { Page, s } from './ui'
 import { customerColors as c } from './theme'
 
 export type Provider = 'Google' | 'SignInWithApple'
-export type Session = { provider: Provider, token?: string }
+export type Session = { provider: Provider, owner: string, token?: string }
 export const demoMode = useDemoAccounts(__DEV__, process.env.EXPO_PUBLIC_MODE)
 const host = process.env.EXPO_PUBLIC_COGNITO_DOMAIN
 const discovery = { authorizationEndpoint: host + '/oauth2/authorize', tokenEndpoint: host + '/oauth2/token' }
@@ -24,7 +24,7 @@ function ProviderButton({ provider, enter, pending, setPending }: {
     extraParams: { identity_provider: provider, prompt: 'login' },
   }, configured ? discovery : null)
   async function login() {
-    if (demoMode) return enter({ provider })
+    if (demoMode) return enter({ provider, owner: 'demo-' + provider })
     if (!configured || !request?.codeVerifier || pending || !clientId) return
     setPending(provider)
     setError(false)
@@ -36,7 +36,14 @@ function ProviderButton({ provider, enter, pending, setPending }: {
         clientId, redirectUri, code: result.params.code, extraParams: { code_verifier: request.codeVerifier },
       }, discovery)
       if (!response.accessToken) throw Error()
-      enter({ provider, token: response.accessToken })
+      const identity = await fetch(host + '/oauth2/userInfo', {
+        headers: { Authorization: 'Bearer ' + response.accessToken },
+        signal: AbortSignal.timeout(10000),
+      })
+      if (!identity.ok) throw Error()
+      const { sub } = await identity.json()
+      if (typeof sub !== 'string' || !/^[0-9a-f-]{36}$/i.test(sub)) throw Error()
+      enter({ provider, owner: sub, token: response.accessToken })
     } catch {
       setError(true)
     } finally {

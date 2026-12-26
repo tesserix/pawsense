@@ -43,3 +43,7 @@ From Profile, select Body language and review six stills from a video up to 30 s
 
 
 Pet origin is optional. The API accepts a country code and a region name from the same country. The app bundles [country-region-data](https://github.com/country-regions/country-region-data/tree/1f21157a8d4e184fcfe0e85b3e9cd773d8a08053) under its [MIT license](mobile/locations/LICENSE.txt). Breed suggestions are curated and allow custom entries. The API image uses the named Docker build context `--build-context locations=mobile/locations` from the repository root.
+
+### On-device drafts
+
+The iOS app saves an unfinished username, one new pet form and separate edits per existing pet in its private documents directory. Reopen the same form after signing in with the same account on that device. A draft does not reserve a username. Drafts include incomplete birthdays and selected photos, exclude access tokens, and are cleared after a successful save or explicit discard. Uninstalling the app removes local drafts. Demo accounts have a separate local namespace.
