@@ -17,3 +17,12 @@ test('Apple requires an enabled provider outside the demo', () => {
   assert.equal(appleAvailable(false, 'true'), true)
   assert.equal(appleAvailable(true, undefined), true)
 })
+
+import { welcomeWidth } from './mode.ts'
+
+test('welcome art fits compact screens and leaves room for larger text', () => {
+  assert.ok(welcomeWidth(320, 568, 1) <= 220)
+  assert.equal(welcomeWidth(402, 874, 1), 314)
+  assert.ok(welcomeWidth(402, 874, 2) < welcomeWidth(402, 874, 1))
+  assert.equal(welcomeWidth(1024, 1366, 1), 340)
+})

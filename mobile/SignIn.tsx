@@ -1,8 +1,7 @@
-import { appleAvailable, useDemoAccounts } from './mode'
+import { appleAvailable, useDemoAccounts, welcomeWidth } from './mode'
 import { exchangeCodeAsync, useAuthRequest } from 'expo-auth-session'
 import { useState } from 'react'
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
-import { PawPrint } from 'lucide-react-native'
+import { ActivityIndicator, Image, Pressable, Text, useWindowDimensions, View } from 'react-native'
 import { ProviderMark } from './ProviderMark'
 import { Page, s } from './ui'
 import { customerColors as c } from './theme'
@@ -64,11 +63,11 @@ function ProviderButton({ provider, enter, pending, setPending }: {
 
 export default function SignIn({ enter }: { enter: (session: Session) => void }) {
   const [pending, setPending] = useState<Provider>()
+  const { width, height, fontScale } = useWindowDimensions()
   return <Page>
-    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 8 }}>
-      <View style={{ backgroundColor: c.coral.tint, borderRadius: 20, padding: 15, marginBottom: 24 }}>
-        <PawPrint size={32} color={c.coral.DEFAULT} />
-      </View>
+    <View style={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 16 }}>
+      <Image source={require('./assets/welcome-pets.png')} resizeMode="contain" accessible={false}
+        style={{ width: welcomeWidth(width, height, fontScale), aspectRatio: 1.5, marginBottom: 28 }} />
       <Text accessibilityRole="header" style={[s.display, { textAlign: 'center', fontSize: 28 }]}>Welcome to PawSense</Text>
       <Text style={[s.copy, { textAlign: 'center', maxWidth: 260, marginTop: 8 }]}>Sign in to create and manage your pets’ profiles.</Text>
       <View style={{ flexDirection: 'row', gap: 32, marginTop: 32 }}>
