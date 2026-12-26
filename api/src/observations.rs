@@ -292,7 +292,11 @@ mod tests {
     fn species_guidance_and_safety_take_priority() {
         assert!(interpret("dog", "rolling").observation.contains("roll"));
         assert!(interpret("cat", "kneading").observation.contains("paws"));
-        assert!(interpret("bird", "preening").observation.contains("feathers"));
+        assert!(
+            interpret("bird", "preening")
+                .observation
+                .contains("feathers")
+        );
         for species in ["dog", "cat", "bird"] {
             assert!(
                 interpret(species, "collapse_concern")
