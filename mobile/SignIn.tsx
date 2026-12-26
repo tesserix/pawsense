@@ -1,9 +1,10 @@
-import { useDemoAccounts } from './mode'
+import { appleAvailable, useDemoAccounts } from './mode'
 import { exchangeCodeAsync, useAuthRequest } from 'expo-auth-session'
 import { useState } from 'react'
-import { Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { PawPrint } from 'lucide-react-native'
-import { Button, Page, s } from './ui'
+import { ProviderMark } from './ProviderMark'
+import { Page, s } from './ui'
 import { customerColors as c } from './theme'
 
 export type Provider = 'Google' | 'SignInWithApple'
@@ -44,28 +45,38 @@ function ProviderButton({ provider, enter, pending, setPending }: {
     }
   }
   const apple = provider === 'SignInWithApple'
-  return <>
-    <Button label={apple ? 'Continue with Apple' : 'Continue with Google'} variant={apple ? 'apple' : 'primary'}
-      disabled={!demoMode && (!configured || !request || (!!pending && pending !== provider))}
-      loading={pending === provider} onPress={login} />
-    {error && <Text style={s.error}>Sign-in failed. Please try again.</Text>}
-  </>
+  const unavailable = apple && !appleAvailable(demoMode, process.env.EXPO_PUBLIC_APPLE_ENABLED)
+  const disabled = unavailable || !!pending || (!demoMode && (!configured || !request))
+  return <View style={{ alignItems: 'center', gap: 8 }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={apple ? 'Continue with Apple' : 'Continue with Google'}
+      accessibilityState={{ disabled, busy: pending === provider }} disabled={disabled} onPress={login}
+      style={({ pressed }) => ({
+        width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: apple ? '#000' : c.canvas, borderWidth: 1, borderColor: apple ? '#000' : '#DADCE0',
+        opacity: pressed ? 0.7 : 1,
+      })}>
+      {pending === provider ? <ActivityIndicator color={apple ? c.canvas : c.charcoal.DEFAULT} /> : <ProviderMark apple={apple} />}
+    </Pressable>
+    <Text style={s.hint}>{unavailable ? 'Apple · Soon' : apple ? 'Apple' : 'Google'}</Text>
+    {error && <Text style={s.error}>Try again</Text>}
+  </View>
 }
 
 export default function SignIn({ enter }: { enter: (session: Session) => void }) {
   const [pending, setPending] = useState<Provider>()
   return <Page>
-    <View style={{ flex: 1, justifyContent: 'center', gap: 16, padding: 8 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 20 }}>
-        <PawPrint size={28} color={c.coral.DEFAULT} fill={c.coral.tint} />
-        <Text style={s.heading}>PawSense</Text>
+    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 8 }}>
+      <View style={{ backgroundColor: c.coral.tint, borderRadius: 20, padding: 15, marginBottom: 24 }}>
+        <PawPrint size={32} color={c.coral.DEFAULT} />
       </View>
-      <Text accessibilityRole="header" style={s.display}>Welcome to PawSense</Text>
-      <Text style={[s.copy, { marginBottom: 16 }]}>Sign in to create and manage your pets’ profiles.</Text>
-      {(['SignInWithApple','Google'] as const).filter(provider => demoMode || provider === 'Google' || process.env.EXPO_PUBLIC_APPLE_ENABLED === 'true').map(provider =>
-        <ProviderButton key={provider} {...{ provider, enter, pending, setPending }} />)}
-      <Text style={s.hint}>{demoMode ? 'Local test · Both buttons use demo accounts. No personal sign-in is required.' :
-        configured ? 'You’ll return here after signing in.' : 'Sign-in is unavailable. Please try again later.'}</Text>
+      <Text accessibilityRole="header" style={[s.display, { textAlign: 'center', fontSize: 28 }]}>Welcome to PawSense</Text>
+      <Text style={[s.copy, { textAlign: 'center', maxWidth: 260, marginTop: 8 }]}>Sign in to create and manage your pets’ profiles.</Text>
+      <View style={{ flexDirection: 'row', gap: 32, marginTop: 32 }}>
+        {(['Google', 'SignInWithApple'] as const).map(provider =>
+          <ProviderButton key={provider} {...{ provider, enter, pending, setPending }} />)}
+      </View>
+      {demoMode && <Text style={s.hint}>Local test · Demo accounts only</Text>}
+      {!demoMode && !configured && <Text style={s.error}>Sign-in is unavailable. Please try again later.</Text>}
     </View>
   </Page>
 }

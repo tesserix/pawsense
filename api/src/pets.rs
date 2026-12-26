@@ -55,7 +55,10 @@ impl FromRequestParts<Accounts> for Owner {
             .claims;
         if claims.token_use != "access"
             || claims.client_id != state.client
-            || !claims.scope.split_whitespace().any(|scope| scope == "openid")
+            || !claims
+                .scope
+                .split_whitespace()
+                .any(|scope| scope == "openid")
         {
             return Err(denied);
         }

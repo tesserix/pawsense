@@ -8,3 +8,12 @@ test('connected simulator and release builds never use demo accounts', () => {
   assert.equal(useDemoAccounts(true, 'typo'), false)
   assert.equal(useDemoAccounts(false, undefined), false)
 })
+
+import { appleAvailable } from './mode.ts'
+
+test('Apple requires an enabled provider outside the demo', () => {
+  assert.equal(appleAvailable(false, undefined), false)
+  assert.equal(appleAvailable(false, 'false'), false)
+  assert.equal(appleAvailable(false, 'true'), true)
+  assert.equal(appleAvailable(true, undefined), true)
+})
