@@ -102,8 +102,13 @@ export default function VetChat({ pet, back, post }: {pet: Pet, back: () => void
         <Button label="Share with your vet" variant="secondary" onPress={() => Share.share({ message:summary })} />
       </> : <>
         <Text style={s.name}>{prompt}</Text>
-        <TextInput testID="vet-message" style={[s.input,{minHeight:82,maxHeight:140,paddingTop:12}]} multiline accessibilityLabel="Message" value={text}
-          placeholder="Describe the signs or say you’re unsure" maxLength={700} editable={!busy} onChangeText={input} />
+        <Text style={s.hint}>Send shares this chat, species and any attached photo with AI. Avoid personal details. Leaving clears the chat.</Text>
+        <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+          <TextInput testID="vet-message" style={[s.input,{flex:1,minHeight:66,maxHeight:120,paddingTop:12}]} multiline
+            accessibilityLabel="Message" value={text} returnKeyType="send" submitBehavior="blurAndSubmit" onSubmitEditing={send}
+            placeholder="Describe the signs or say you’re unsure" maxLength={700} editable={!busy} onChangeText={input} />
+          <Button label="Send" loading={busy} disabled={!text.trim()} onPress={send} />
+        </View>
         {immediate && <Button label="Find emergency vets now" onPress={() => find(true)} />}
         {photo ? <View style={{flexDirection:'row',alignItems:'center'}}>
           <Image source={{uri:'data:image/jpeg;base64,'+photo}} style={{width:60,height:60,borderRadius:10}}/>
@@ -112,9 +117,7 @@ export default function VetChat({ pet, back, post }: {pet: Pet, back: () => void
           onPress={async () => {
             try { attach(await choosePhoto()) } catch { fail('Could not prepare the photo. You can continue without it.') }
           }}/>}
-        <Text style={s.hint}>Send shares this conversation, species and any attached photo with AI for this assessment. Avoid personal details. Leaving clears the chat.</Text>
         {!!error && <Text style={s.error}>{error}</Text>}
-        <Button label="Send" loading={busy} disabled={!text.trim()} onPress={send} />
       </>}
     </>}
     {!urgent && answer?.sources?.length ? <View style={{gap:6,padding:12,borderRadius:12,backgroundColor:'#F5F6F7'}}>
