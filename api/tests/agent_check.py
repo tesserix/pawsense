@@ -1,6 +1,10 @@
 """Exercise the actual ADK runner with an offline Solo transport."""
 import asyncio
-import json
+from uuid import UUID, uuid4
+from unittest.mock import patch
+
+from tesserix_adk import AgentRunner
+from tesserix_adk.core.identity import AuthMethod, current_principal, principal_here
 
 from observation_agent import classify, definition
 
@@ -8,9 +12,18 @@ from observation_agent import classify, definition
 async def main():
     frames = ["test-frame"] * 6
     calls = []
+    owner = str(uuid4())
 
     async def send(body, headers):
         calls.append(body)
+        caller = current_principal()
+        assert caller.tenant == owner and caller.subject == "pawsense-api"
+        assert caller.method == AuthMethod.SERVICE_ACCOUNT
+        assert caller.scopes == {"agentgateway/invoke"}
+        assert owner not in str((body, headers))
+        assert UUID(headers["X-Agent-Run-ID"]).version == 4
+        assert headers["X-Agent-Run-ID"] == runner.call_args.kwargs["run_id"]
+        assert runner.call_args.kwargs["tenant"] == owner
         assert headers["X-Product-ID"] == "pawsense"
         assert headers["X-Agent-ID"] == "pawsense-body-language"
         assert headers["X-Agent-Version"] == "1.0.0"
@@ -21,15 +34,35 @@ async def main():
         return {"choices": [{"finish_reason": "stop", "message": {"content": '{"cue":"play_bow"}'}}]}
 
     assert definition("dog").agent.metadata["product_id"] == "pawsense"
-    result = await classify("dog", frames, "fixture", send)
+    assert definition("dog").agent.scopes == ("agentgateway/invoke",)
+    original = AgentRunner.run
+    with patch.object(AgentRunner, "run", autospec=True, side_effect=original) as runner:
+        result = await classify("dog", frames, "fixture", owner, send)
+    assert principal_here() is None
     assert result == "play_bow" and len(calls) == 1
 
-    async def refused(body, headers):
-        return {"choices": [{"finish_reason": "length", "message": {"content": '{"cue":"retreat"}'}}]}
+    async def reply(content, finish="stop", refusal=None):
+        async def respond(body, headers):
+            return {"choices": [{"finish_reason": finish, "message": {
+                "content": content, "refusal": refusal,
+            }}]}
+        return await classify("cat", frames, "fixture", owner, respond)
 
-    assert await classify("cat", frames, "fixture", refused) == "unknown"
+    assert await reply('{"cue":"unknown"}') == "unknown"
+    for args in [
+        ('{"cue":"retreat"}', "length"),
+        ('{"cue":"retreat"}', "stop", "blocked"),
+        ("invalid",), (None,), ('{"cue":"play_bow"}',),
+        ('{"cue":"happy"}',), ('{"cue":"unknown","extra":1}',),
+    ]:
+        try:
+            await reply(*args)
+        except Exception:
+            assert principal_here() is None
+        else:
+            raise AssertionError("accepted invalid observation")
     try:
-        await classify("dog", frames[:5], "fixture", send)
+        await classify("dog", frames[:5], "fixture", owner, send)
     except ValueError:
         pass
     else:

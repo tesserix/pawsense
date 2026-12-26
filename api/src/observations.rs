@@ -122,7 +122,9 @@ async fn observe(
         return Err(StatusCode::TOO_MANY_REQUESTS);
     }
     tx.commit().await.map_err(|_| UNAVAILABLE)?;
-    let cue = gateway(&species, frames).await.map_err(|_| UNAVAILABLE)?;
+    let cue = gateway(owner.id(), &species, frames)
+        .await
+        .map_err(|_| UNAVAILABLE)?;
     Ok(Json(interpret(&species, &cue.cue)))
 }
 
@@ -132,7 +134,11 @@ struct Cue {
     cue: String,
 }
 
-async fn gateway(species: &str, frames: Vec<String>) -> Result<Cue, Box<dyn std::error::Error>> {
+async fn gateway(
+    owner: Uuid,
+    species: &str,
+    frames: Vec<String>,
+) -> Result<Cue, Box<dyn std::error::Error>> {
     let url = "https://tesserix-platform-agents.auth.ap-south-1.amazoncognito.com/oauth2/token";
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
@@ -155,7 +161,7 @@ async fn gateway(species: &str, frames: Vec<String>) -> Result<Cue, Box<dyn std:
         .json()
         .await?;
     let token = grant["access_token"].as_str().ok_or("missing token")?;
-    // Pass only the scoped grant and the six approved frames over an anonymous pipe.
+    // Bind the ADK tenant to the verified owner, never a field supplied by the app.
     let mut child = Command::new("/usr/local/bin/python")
         .args(["-B", "/observation_agent.py"])
         .env_clear()
@@ -164,7 +170,7 @@ async fn gateway(species: &str, frames: Vec<String>) -> Result<Cue, Box<dyn std:
         .stderr(Stdio::null())
         .kill_on_drop(true)
         .spawn()?;
-    let input = json!({"species": species, "frames": frames, "token": token});
+    let input = json!({"owner": owner, "species": species, "frames": frames, "token": token});
     let mut pipe = child.stdin.take().ok_or("missing agent input")?;
     pipe.write_all(&serde_json::to_vec(&input)?).await?;
     drop(pipe);

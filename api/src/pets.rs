@@ -69,6 +69,10 @@ impl FromRequestParts<Accounts> for Owner {
 const DB_ERROR: StatusCode = StatusCode::SERVICE_UNAVAILABLE;
 
 impl Owner {
+    pub(crate) fn id(&self) -> Uuid {
+        self.0
+    }
+
     pub(crate) async fn transaction(
         &self,
         pool: &PgPool,
