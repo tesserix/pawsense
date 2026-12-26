@@ -4,7 +4,7 @@ appId: com.tesserix.pawsense
     clearState: true
 - tapOn: "Continue with Google"
 - tapOn:
-    id: "field-first-name"
+    id: "field-username"
 - inputText: "Alex"
 - tapOn: "Continue"
 - assertVisible: "Add pet"
@@ -44,7 +44,13 @@ appId: com.tesserix.pawsense
       - tapOn: "Sign out"
 - tapOn: "Continue with Apple"
 - tapOn:
-    id: "field-first-name"
+    id: "field-username"
+- inputText: "alex"
+- tapOn: "Continue"
+- assertVisible: "That username is taken. Try another one."
+- tapOn:
+    id: "field-username"
+- eraseText
 - inputText: "Lee"
 - tapOn: "Continue"
 - assertVisible: "Add pet"

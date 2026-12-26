@@ -2,6 +2,7 @@ FROM rust:1-trixie AS build
 WORKDIR /build
 COPY Cargo.toml .
 COPY src src
+COPY --from=locations data.json /mobile/locations/data.json
 RUN cargo build --release && curl --fail --silent --show-error https://truststore.pki.rds.amazonaws.com/ap-south-1/ap-south-1-bundle.pem -o /rds.pem && openssl x509 -in /rds.pem -noout
 
 FROM python:3.13-slim-trixie
@@ -11,7 +12,7 @@ COPY --from=build /rds.pem /etc/rds.pem
 RUN pip install --no-cache-dir "https://github.com/tesserix/agent-development-kit/releases/download/v0.54.2/tesserix_adk-0.54.2-py3-none-any.whl#sha256=d28d4762cc55334b0aaf2b230adc8c14b5a77d12c14898fb6aa0aebf15f3cd11"
 COPY observation_agent.py /observation_agent.py
 COPY startup.py /startup.py
-COPY migrate.py migrations/001_pets.sql /
+COPY migrate.py migrations/001_pets.sql migrations/002_usernames.sql /
 USER 10001:10001
 EXPOSE 8080
 ENTRYPOINT ["python", "-B", "/startup.py"]

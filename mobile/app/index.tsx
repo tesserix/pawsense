@@ -1,3 +1,4 @@
+import { availableInDemo, validUsername } from '../profile'
 import { useEffect, useState } from 'react'
 import { Alert, Text, View } from 'react-native'
 import { blank, PetForm, type Pet } from '../Pet'
@@ -10,7 +11,8 @@ import Recorder from '../Recorder'
 import SignIn, { demoMode, type Session, type Provider } from '../SignIn'
 import { Button, Field, Page, s } from '../ui'
 
-type Account = { firstName: string, pets: Pet[] }
+type Account = { username: string, pets: Pet[] }
+const taken = 'That username is taken. Try another one.'
 const demos = new Map<Provider, Account>()
 const localCommunity = demoMode ? demoCommunity() : undefined
 const api = process.env.EXPO_PUBLIC_API_URL
@@ -23,7 +25,7 @@ export default function Home() {
 
 function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
   const demo = demoMode ? demos.get(provider) : undefined
-  const [firstName, identify] = useState(demo?.firstName ?? '')
+  const [username, identify] = useState(demo?.username ?? '')
   const [editing, setEditing] = useState(false)
   const [name, type] = useState('')
   const [pets, update] = useState<Pet[]>(demo?.pets ?? [])
@@ -42,6 +44,7 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
       body: data ? JSON.stringify(data) : undefined, signal: AbortSignal.timeout(path.endsWith('/observations') ? 28000 : 12000),
     })
     if (response.status === 401) exit()
+    if (path === 'account' && response.status === 409) throw Error(taken)
     if (!response.ok) throw Error()
     return response.status === 204 ? null : response.json()
   }
@@ -51,8 +54,8 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
     fail('')
     try {
       await action()
-    } catch {
-      fail('Could not save or load your account. Check your connection and try again.')
+    } catch (e) {
+      fail(e instanceof Error && e.message === taken ? taken : 'Could not save or load your account. Check your connection and try again.')
     } finally {
       wait(false)
     }
@@ -62,7 +65,7 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
     const account = await request('account', 'GET')
     if (!account) return
     const rows: Pet[] = await request('pets', 'GET')
-    identify(account.first_name)
+    identify(account.username)
     update(rows)
     select(rows[0])
     edit(rows.length ? undefined : blank)
@@ -71,11 +74,16 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
   useEffect(() => { if (token) void run(load) }, [])
 
   async function createAccount() {
-    const first = name.trim()
-    if (!first) return
-    if (demoMode) demos.set(provider, { firstName: first, pets })
-    else await request('account', 'PUT', { first_name: first })
-    identify(first)
+    const next = name.trim()
+    if (!validUsername(next)) return
+    if (demoMode) {
+      if (!availableInDemo(demos, provider, next)) throw Error(taken)
+      demos.set(provider, { username: next, pets })
+    } else {
+      await request('account', 'PUT', { username: next })
+      if (!username) return load()
+    }
+    identify(next)
     setEditing(false)
     if (!pets.length) edit(blank)
   }
@@ -92,7 +100,7 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
     const next = method === 'DELETE' ? pets.filter(p => p.id !== pet.id) :
       method === 'POST' ? [...pets, result] : pets.map(p => p.id === pet.id ? result : p)
     if (demoMode) {
-      demos.set(provider, { firstName, pets: next })
+      demos.set(provider, { username, pets: next })
       if (method === 'DELETE' && localCommunity?.mine(provider, pet.id)) localCommunity.hide(provider, pet.id)
     }
     update(next)
@@ -105,27 +113,29 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
   if (selected && community && localCommunity) return <CommunityScreen data={localCommunity}
     owner={provider} pet={selected} back={() => connect(false)} />
   if (selected && recording) return <Recorder pet={selected.name} back={() => record(false)} />
-  if (!firstName || editing) return <Page title={editing ? "Edit account" : "Set up account"} back={busy ? undefined : editing ? () => setEditing(false) : exit}>
+  if (!username || editing) return <Page title={editing ? "Edit account" : "Set up account"} back={busy ? undefined : editing ? () => setEditing(false) : exit}>
     {busy ? <Text style={s.copy}>Loading account…</Text> : <>
-      <Text style={s.heading}>What should we call you?</Text>
-      <Field label="First name" placeholder="Enter your first name" value={name} change={type} limit={50} />
-      <Button label={editing ? "Save changes" : "Continue"} disabled={!name.trim()} onPress={() => run(createAccount)} />
-      {!!error && <><Text style={s.error}>{error}</Text><Button label="Try again" variant="ghost" onPress={() => run(load)} /></>}
+      <Text style={s.heading}>Choose a unique username</Text>
+      <Field label="Username" placeholder="Sammy" value={name} change={value => { type(value); fail('') }} limit={24} autoCapitalize="none" />
+      <Text style={s.hint}>Use 3–24 letters, numbers or underscores. Start with a letter or number. Uppercase and lowercase count as the same username.</Text>
+      {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+      <Button label={editing ? "Save changes" : "Continue"} disabled={!validUsername(name)} onPress={() => run(createAccount)} />
+      {!!error && error !== taken && <Button label="Retry loading account" variant="ghost" onPress={() => run(load)} />}
     </>}
   </Page>
 
-  if (draft) return <PetForm initial={draft} first={pets.length ? undefined : firstName} busy={busy} error={error}
+  if (draft) return <PetForm initial={draft} first={pets.length ? undefined : username} busy={busy} error={error}
     close={pets.length ? () => edit(undefined) : exit}
     save={pet => run(() => sync(pet.id ? 'PUT' : 'POST', pet))}
     remove={() => Alert.alert('Delete ' + draft.name + '?', 'This permanently removes this pet profile.', [
       { text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => run(() => sync('DELETE', draft)) },
     ])} />
   if (!selected) return <Page><Button label="Add pet" onPress={() => edit(blank)} /></Page>
-  return <Dashboard {...{ firstName, provider, pets, select, exit }} pet={selected}
+  return <Dashboard {...{ username, provider, pets, select, exit }} pet={selected}
     observe={() => observe(true)}
     feed={localCommunity && <Feed key={selected.id} data={localCommunity} owner={provider} pet={selected}
       pets={pets} select={select} community={() => connect(true)} />}
     community={localCommunity ? () => connect(true) : undefined}
     add={() => edit(blank)} edit={() => edit(selected)} record={() => record(true)}
-    account={() => { type(firstName); setEditing(true) }} />
+    account={() => { type(username); setEditing(true) }} />
 }

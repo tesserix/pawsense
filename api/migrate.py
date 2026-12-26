@@ -1,4 +1,4 @@
-"""First-install task. No HTTP listener and no migrations on API startup."""
+"""Approved schema task. No HTTP listener and no migrations on API startup."""
 import os
 import sys
 import psycopg
@@ -16,6 +16,7 @@ def install():
             db.execute(sql.SQL("CREATE ROLE pawsense_app LOGIN PASSWORD {}").format(sql.Literal(runtime["password"])))
             db.execute("GRANT SELECT,INSERT,UPDATE,DELETE ON pets TO pawsense_app")
             db.execute("GRANT SELECT,INSERT,UPDATE ON accounts TO pawsense_app")
+        db.execute(open("/002_usernames.sql").read())
     with psycopg.connect(database_url(host, runtime), connect_timeout=10) as db:
         if db.execute("SELECT count(*) FROM pets").fetchone()[0] != 0:
             raise RuntimeError("Isolation failure")

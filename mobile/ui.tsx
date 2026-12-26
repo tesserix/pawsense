@@ -58,14 +58,14 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
   </Pressable>
 }
 
-export function Field({ label, value, change, placeholder, limit = 80 }: {
-  label: string, value: string, change: (v: string) => void, placeholder: string, limit?: number
+export function Field({ label, value, change, placeholder, limit = 80, autoCapitalize }: {
+  label: string, value: string, change: (v: string) => void, placeholder: string, limit?: number, autoCapitalize?: "none" | "sentences"
 }) {
   const [focus, setFocus] = useState(false)
   return <View style={{ gap: 6 }}>
     <Text style={s.label}>{label}</Text>
     <TextInput testID={'field-' + label.toLowerCase().replaceAll(' ', '-')} accessibilityLabel={label} placeholder={placeholder} placeholderTextColor={c.charcoal.soft}
-      value={value} maxLength={limit} autoCorrect={false} returnKeyType="done" onChangeText={change}
+      value={value} maxLength={limit} autoCapitalize={autoCapitalize} autoCorrect={false} returnKeyType="done" onChangeText={change}
       onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
       style={[s.input, focus && { borderColor: c.coral.DEFAULT }]} />
   </View>

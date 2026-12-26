@@ -89,6 +89,8 @@ struct Profile {
     name: String,
     species: String,
     breed: Option<String>,
+    country: Option<String>,
+    region: Option<String>,
     birth_date: Option<NaiveDate>,
     routines: Option<String>,
     characteristics: Option<String>,
@@ -102,6 +104,8 @@ struct Pet {
     name: String,
     species: String,
     breed: Option<String>,
+    country: Option<String>,
+    region: Option<String>,
     birth_date: Option<NaiveDate>,
     routines: Option<String>,
     characteristics: Option<String>,
@@ -119,6 +123,31 @@ async fn list(State(s): State<Accounts>, owner: Owner) -> Result<Json<Vec<Pet>>,
     Ok(Json(pets))
 }
 
+#[derive(Deserialize)]
+struct Country {
+    #[serde(rename = "countryShortCode")]
+    code: String,
+    regions: Vec<Region>,
+}
+
+#[derive(Deserialize)]
+struct Region {
+    name: String,
+}
+
+fn valid_origin(country: Option<&str>, region: Option<&str>) -> bool {
+    static COUNTRIES: std::sync::LazyLock<Vec<Country>> = std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!("../../mobile/locations/data.json"))
+            .expect("bundled country and region catalog")
+    });
+    let Some(code) = country else {
+        return region.is_none();
+    };
+    COUNTRIES.iter().any(|c| {
+        c.code == code && region.is_none_or(|name| c.regions.iter().any(|r| r.name == name))
+    })
+}
+
 async fn save(
     State(s): State<Accounts>,
     owner: Owner,
@@ -127,6 +156,8 @@ async fn save(
 ) -> Result<Json<Pet>, StatusCode> {
     if !(1..=80).contains(&p.name.trim().chars().count())
         || !matches!(p.species.as_str(), "dog" | "cat")
+        || !valid_origin(p.country.as_deref(), p.region.as_deref())
+        || p.breed.as_ref().is_some_and(|b| b.chars().count() > 100)
         || p.favorite.as_ref().is_some_and(|x| x.chars().count() > 160)
         || !matches!(
             p.color.as_deref(),
@@ -140,10 +171,10 @@ async fn save(
     let mut tx = owner.transaction(&s.pool).await?;
     let sql = if id.is_some() {
         "UPDATE pets SET name=$1,species=$2,breed=$3,birth_date=$4,routines=$5,characteristics=$6,
-         favorite=$7,color=$8 WHERE id=$9 RETURNING *"
+         favorite=$7,color=$8,country=$9,region=$10 WHERE id=$11 RETURNING *"
     } else {
-        "INSERT INTO pets(name,species,breed,birth_date,routines,characteristics,favorite,color)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *"
+        "INSERT INTO pets(name,species,breed,birth_date,routines,characteristics,favorite,color,country,region)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *"
     };
     let mut query = sqlx::query_as::<_, Pet>(sql)
         .bind(p.name.trim())
@@ -153,7 +184,9 @@ async fn save(
         .bind(p.routines)
         .bind(p.characteristics)
         .bind(p.favorite)
-        .bind(p.color);
+        .bind(p.color)
+        .bind(p.country)
+        .bind(p.region);
     if let Some(Path(id)) = id {
         query = query.bind(id);
     }
@@ -197,18 +230,18 @@ pub fn routes(state: Accounts) -> Router {
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Account {
-    first_name: String,
+    username: String,
 }
 
 async fn account(State(s): State<Accounts>, owner: Owner) -> Result<Json<Account>, StatusCode> {
     let mut tx = owner.transaction(&s.pool).await?;
-    let first_name = sqlx::query_scalar("SELECT first_name FROM accounts")
+    let username = sqlx::query_scalar("SELECT username FROM accounts WHERE username IS NOT NULL")
         .fetch_optional(&mut *tx)
         .await
         .map_err(|_| DB_ERROR)?
         .ok_or(StatusCode::NO_CONTENT)?;
     tx.commit().await.map_err(|_| DB_ERROR)?;
-    Ok(Json(Account { first_name }))
+    Ok(Json(Account { username }))
 }
 
 async fn setup(
@@ -216,21 +249,29 @@ async fn setup(
     owner: Owner,
     Json(input): Json<Account>,
 ) -> Result<Json<Account>, StatusCode> {
-    let first_name = input.first_name.trim();
-    if !(1..=50).contains(&first_name.chars().count()) {
+    let username = input.username.trim();
+    if !(3..=24).contains(&username.len())
+        || username.starts_with('_')
+        || !username
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
     let mut tx = owner.transaction(&s.pool).await?;
     sqlx::query(
-        "INSERT INTO accounts(first_name) VALUES ($1)
-         ON CONFLICT (owner_id) DO UPDATE SET first_name = excluded.first_name",
+        "INSERT INTO accounts(username) VALUES ($1)
+         ON CONFLICT (owner_id) DO UPDATE SET username = excluded.username",
     )
-    .bind(first_name)
+    .bind(username)
     .execute(&mut *tx)
     .await
-    .map_err(|_| DB_ERROR)?;
+    .map_err(|err| match err.as_database_error().and_then(|e| e.constraint()) {
+        Some("accounts_username_unique") => StatusCode::CONFLICT,
+        _ => DB_ERROR,
+    })?;
     tx.commit().await.map_err(|_| DB_ERROR)?;
     Ok(Json(Account {
-        first_name: first_name.to_owned(),
+        username: username.to_owned(),
     }))
 }

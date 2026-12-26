@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       initialize:
-        description: Install the approved initial schema before deployment
+        description: Apply approved schema through 002_usernames.sql before deployment
         type: boolean
         default: false
 permissions:
@@ -51,7 +51,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: docker build -t pawsense-release api
+      - run: docker build --build-context locations=mobile/locations -t pawsense-release api
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           aws-region: ap-south-1

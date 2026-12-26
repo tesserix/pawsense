@@ -1,3 +1,5 @@
+import ProfilePicker from './ProfilePicker'
+import { breedsFor, countryCode, countryName, countryNames, regionsFor } from './profile'
 import { useState } from 'react'
 import { Image, Pressable, Text, View } from 'react-native'
 import { Check, Camera } from 'lucide-react-native'
@@ -7,7 +9,7 @@ import { customerColors as c } from './theme'
 
 export const colors = { rose: '#FFE8EC', honey: '#FFEAC6', mint: '#DDF4E8', sky: '#E3EFFF', lilac: '#EDE6FF' }
 export type Pet = {
-  id: string, name: string, species: string, breed?: string, birth_date?: string | null,
+  id: string, name: string, species: string, breed?: string, country?: string, region?: string, birth_date?: string | null,
   color?: keyof typeof colors, favorite?: string, characteristics?: string, photo?: string
 }
 export const blank: Pet = { id: '', name: '', species: 'dog', color: 'rose' }
@@ -90,11 +92,18 @@ export function PetForm({ initial, first, busy, error, close, save, remove }: {
     </View>
     <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 12 }}>
       {['dog','cat'].map(species => <View key={species} style={{ flex: 1 }}>
-        <Choice name={species === 'dog' ? 'Dog' : 'Cat'} active={pet.species === species} choose={() => patch({ species })} />
+        <Choice name={species === 'dog' ? 'Dog' : 'Cat'} active={pet.species === species} choose={() => { if (species !== pet.species) patch({ species, breed: undefined }) }} />
       </View>)}
     </View>
     <Field label="Pet name" placeholder="Enter your pet’s name" value={pet.name} change={name => patch({ name })} />
-    <Field label="Breed (optional)" placeholder={pet.species === 'dog' ? 'Golden retriever' : 'Ragdoll'} value={pet.breed ?? ''} change={breed => patch({ breed })} />
+    <ProfilePicker label="Breed" value={pet.breed} options={breedsFor(pet.species)} custom select={breed => patch({ breed })} />
+    <ProfilePicker label="Country of origin" value={countryName(pet.country)} options={countryNames}
+      select={name => {
+        const country = countryCode(name)
+        if (pet.country !== country) patch({ country, region: undefined })
+      }} />
+    {!!regionsFor(pet.country).length && <ProfilePicker label="State or region" value={pet.region}
+      options={regionsFor(pet.country)} select={region => patch({ region })} />}
     <Field label="Birthday (optional)" placeholder="DD/MM/YYYY" value={date} change={setDate} limit={10} />
     <Text style={s.label}>What’s {pet.name.trim() || 'your pet'} like?</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

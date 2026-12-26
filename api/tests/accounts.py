@@ -1,4 +1,5 @@
 """Hosted smoke test against the CI-only database and an ephemeral Cognito-style signer."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import subprocess
@@ -32,9 +33,11 @@ def request(bearer, method="GET", suffix="", data=None, expected=200, route="pet
     )
     try:
         with urllib.request.urlopen(req, timeout=5) as res:
-            assert res.status == expected, (res.status, expected)
+            assert res.status == (200 if expected == "claim" else expected), (res.status, expected)
             return json.loads(res.read() or "null")
     except urllib.error.HTTPError as exc:
+        if expected == "claim" and exc.code == 409:
+            return "taken"
         assert exc.code == expected, (exc.code, expected)
 
 
@@ -53,20 +56,36 @@ try:
         request(bad, expected=401)
     alice, bob = token(), token()
     request(alice, route="account", expected=204)
-    request(alice, "PUT", route="account", data={"first_name": "  "}, expected=422)
-    request(alice, "PUT", route="account", data={"first_name": "Alex", "email": "x"}, expected=422)
-    request(alice, "PUT", route="account", data={"first_name": " Alex "})
-    assert request(alice, route="account") == {"first_name": "Alex"}
-    request(bob, route="account", expected=204)
-    request(bob, "PUT", route="account", data={"first_name": "Lee"})
-    assert request(alice, route="account") == {"first_name": "Alex"}
-    dog = {"name": "Pip", "species": "dog"}
+    def claim(user, name, expected=200):
+        return request(user, "PUT", route="account", data={"username": name}, expected=expected)
+
+    for invalid in ("  ", "ab", "_sammy", "a b", "a"*25, "Sammy!", "sámmy"):
+        claim(alice, invalid, 422)
+    request(alice, "PUT", route="account", data={"first_name": "Alex"}, expected=422)
+    assert claim(alice, " Sammy ") == {"username": "Sammy"}
+    claim(alice, "Sammy")
+    claim(bob, "sammy", 409)
+    assert request(bob, route="account", expected=204) is None
+    claim(bob, "Lee_2")
+    claim(bob, " SAMMY ", 409)
+    assert request(bob, route="account") == {"username": "Lee_2"}
+    assert request(alice, route="account") == {"username": "Sammy"}
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        claims = list(workers.map(lambda n: claim(token(), n, "claim"), ["RaceMe", "raceme"]))
+        assert claims.count("taken") == 1
+    dog = {"name": "Pip", "species": "dog", "breed": "Golden Retriever", "country": "AU", "region": "Victoria"}
+    for invalid in ({"country": "ZZ"}, {"region": "California"}, {"country": None}, {"breed": "x"*101}):
+        request(alice, "POST", data={**dog, **invalid}, expected=422)
     cat = {"name": "Pip", "species": "cat", "color": "mint", "favorite": "Window naps",
            "characteristics": "Curious, Gentle", "birth_date": "2020-02-29"}
     request(alice, "POST", data={**cat, "color": "invalid"}, expected=422)
     request(alice, "POST", data={**cat, "birth_date": "2021-02-29"}, expected=422)
     request(alice, "POST", data={**cat, "photo": "file:///private"}, expected=422)
     first = request(alice, "POST", data=dog)
+    assert all(first[k] == v for k, v in dog.items())
+    claim(alice, "Sammy_2")
+    claim(bob, "Sammy")
+    assert request(alice) == [first]
     second = request(alice, "POST", data=cat)
     assert all(second[k] == v for k, v in cat.items())
     assert len(request(alice)) == 2 and first["id"] != second["id"]

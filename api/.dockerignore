@@ -5,3 +5,4 @@
 !observation_agent.py
 !migrate.py
 !migrations/001_pets.sql
+!migrations/002_usernames.sql

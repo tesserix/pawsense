@@ -1,0 +1,25 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { validUsername, availableInDemo, breedsFor, matchesSearch, regionsFor } from './profile.ts'
+
+test('usernames ignore outer spaces and case when checking other owners', () => {
+  for (const name of ['ab', '_sammy', 'Sam my', 'Sam!', 'x'.repeat(25)]) assert.equal(validUsername(name), false)
+  assert.ok(validUsername(' Sammy_1 '))
+  const owners = new Map([['Google', { username: 'Sammy' }]])
+  assert.equal(availableInDemo(owners, 'Google', 'SAMMY'), true)
+  assert.equal(availableInDemo(owners, 'SignInWithApple', ' sammy '), false)
+})
+
+test('breed choices respect species and support accent-insensitive search', () => {
+  assert.ok(breedsFor('dog').includes('Golden Retriever'))
+  assert.ok(!breedsFor('cat').includes('Golden Retriever'))
+  assert.ok(breedsFor('cat').includes('Ragdoll'))
+  assert.ok(matchesSearch('Bichon Frisé', 'frise'))
+})
+
+test('only regions in the selected country are offered', () => {
+  assert.ok(regionsFor('AU').includes('Victoria'))
+  assert.ok(!regionsFor('AU').includes('California'))
+  assert.ok(regionsFor('US').includes('California'))
+  assert.deepEqual(regionsFor(undefined), [])
+})

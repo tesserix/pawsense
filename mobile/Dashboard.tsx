@@ -1,3 +1,4 @@
+import { countryName } from './profile'
 import { useState, type ReactNode } from 'react'
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -24,8 +25,8 @@ function Tile({ icon: Icon, label, onPress }: { icon: LucideIcon, label: string,
   </Pressable>
 }
 
-export default function Dashboard({ firstName, provider, pets, pet, select, edit, add, record, exit, account, community, feed, observe }: {
-  firstName: string, provider: string, pets: Pet[], pet: Pet, select: (p: Pet) => void, edit: () => void,
+export default function Dashboard({ username, provider, pets, pet, select, edit, add, record, exit, account, community, feed, observe }: {
+  username: string, provider: string, pets: Pet[], pet: Pet, select: (p: Pet) => void, edit: () => void,
   add: () => void, record: () => void, exit: () => void, account: () => void, observe: () => void, community?: () => void, feed?: ReactNode
 }) {
   const [tab, switchTab] = useState<typeof tabs[number] | 'Story'>(feed ? 'Home' : 'Profile')
@@ -64,10 +65,10 @@ export default function Dashboard({ firstName, provider, pets, pet, select, edit
       {tab === 'Home' && feed ? feed : tab === 'Profile' ? <>
         <Pressable accessibilityRole="button" onPress={account} style={d.header}>
           <View style={{ flex: 1, gap: 4 }}>
-            <Text style={d.display}>{firstName}</Text>
+            <Text style={d.display}>@{username}</Text>
             <Text style={[s.hint, { fontSize: 14 }]}>{provider === 'Google' ? 'Google' : 'Apple'} account · {pets.length} {pets.length === 1 ? 'pet' : 'pets'}</Text>
           </View>
-          <View style={d.avatar}><Text style={s.heading}>{Array.from(firstName)[0]?.toUpperCase()}</Text></View>
+          <View style={d.avatar}><Text style={s.heading}>{Array.from(username)[0]?.toUpperCase()}</Text></View>
           <ChevronRight size={19} color={soft} />
         </Pressable>
         {tiles}
@@ -78,7 +79,7 @@ export default function Dashboard({ firstName, provider, pets, pet, select, edit
         <Text style={d.section}>Account</Text>
         <Row icon={UserRound} label="Edit account" onPress={account} />
         <Row icon={ShieldCheck} label="Privacy" onPress={() => Alert.alert('Privacy',
-          (feed ? 'Demo profiles stay in memory until the app reloads. ' : 'Your account stores your first name and pet profiles. ') +
+          (feed ? 'Demo profiles stay in memory until the app reloads. ' : 'Your account stores your username and pet profiles. ') +
           'Profile photos stay on this device. Body language analysis sends six stills only after consent. The microphone test discards the clip after recording. No training or sound analysis is enabled.')} />
         <Row icon={LogOut} label="Sign out" onPress={exit} />
       </> : tab === 'Pets' ? <>
@@ -91,6 +92,7 @@ export default function Dashboard({ firstName, provider, pets, pet, select, edit
           <Text style={d.display}>{name}</Text>
           <Text style={s.label}>{about}</Text>
         </View>
+        {!!pet.country && <><Text style={d.section}>From</Text><Text style={d.detail}>{[pet.region, countryName(pet.country)].filter(Boolean).join(', ')}</Text></>}
         {pet.birth_date && <><Text style={d.section}>Birthday</Text><Text style={d.detail}>{pet.birth_date.split('-').reverse().join('/')}</Text></>}
         {!!pet.characteristics && <><Text style={d.section}>Personality</Text><Text style={d.detail}>{pet.characteristics}</Text></>}
         {!!pet.favorite && <><Text style={d.section}>Favorite things</Text><Text style={d.detail}>{pet.favorite}</Text></>}

@@ -1,6 +1,6 @@
 # PawSense
 
-PawSense is a research prototype for dog and cat owners. The local build supports Apple and Google demo accounts, first-name setup, multiple temporary pet profiles and a 5–30 second microphone test. It discards the clip on normal stop. It cannot infer emotion, diagnose illness or translate pet sounds.
+PawSense is a research prototype for dog and cat owners. The local build supports Apple and Google demo accounts, unique username setup, multiple temporary pet profiles and a 5–30 second microphone test. It discards the clip on normal stop. It cannot infer emotion, diagnose illness or translate pet sounds.
 
 [Product review and release plan](docs/validation.md) · [Hosted checks](https://github.com/tesserix/pawsense/actions/workflows/check.yml)
 
@@ -16,9 +16,9 @@ Profiles support an optional birthday, breed, personality, favorite things, colo
 
 The Rust service binds port 8080. GET /health returns 204. POST /v1/recordings/preflight accepts only species and duration_ms and reports analysis unavailable. It never accepts audio. The mobile microphone test runs independently on device.
 
-GET /v1/account returns 204 until PUT /v1/account saves the first_name. PawSense stores no customer email, photo, phone or provider token in its database. GET and POST /v1/pets list and create profiles. PUT and DELETE /v1/pets/{id} replace or remove a profile. The API validates a Cognito access token against an operator-pinned JWKS and issuer, checks the client and token use, then sets transaction-local ownership from the subject. No caller-supplied owner is accepted. Unknown or inaccessible IDs return 404. Use one immutable pool per environment. A pool change needs an explicit identity migration.
+GET /v1/account returns 204 until PUT /v1/account saves a username. Usernames are case-insensitive and accept 3–24 ASCII letters, digits or underscores with an alphanumeric first character. A taken name returns 409. Renaming releases the old name. Existing owners choose a username without changing pet ownership. PawSense stores no customer email, photo, phone or provider token in its database. GET and POST /v1/pets list and create profiles. PUT and DELETE /v1/pets/{id} replace or remove a profile. The API validates a Cognito access token against an operator-pinned JWKS and issuer, checks the client and token use, then sets transaction-local ownership from the subject. No caller-supplied owner is accepted. Unknown or inaccessible IDs return 404. Use one immutable pool per environment. A pool change needs an explicit identity migration.
 
-Configure COGNITO_ISSUER, COGNITO_CLIENT_ID, COGNITO_JWKS and DATABASE_URL at runtime. Refresh the pinned public keys on signing-key changes. Use verified TLS and a dedicated non-owner runtime role without superuser, BYPASSRLS, schema creation or migration permissions. Grant only SELECT, INSERT, UPDATE, DELETE on pets and SELECT, INSERT, UPDATE on accounts. The SQL file is a proposed migration and never runs on service startup.
+Configure COGNITO_ISSUER, COGNITO_CLIENT_ID, COGNITO_JWKS and DATABASE_URL at runtime. Refresh the pinned public keys on signing-key changes. Use verified TLS and a dedicated non-owner runtime role without superuser, BYPASSRLS, schema creation or migration permissions. Grant only SELECT, INSERT, UPDATE, DELETE on pets and SELECT, INSERT, UPDATE on accounts. The SQL migration runs in a private task and never runs on service startup.
 
 ## Delivery
 
@@ -40,3 +40,6 @@ Authors can open the native share sheet for their own post text or photo. Compat
 
 ## Body language
 From Profile, select Body language and review six stills from a video up to 30 seconds. Demo sessions stop at preview. A connected owner can consent to send the stills for a tentative interpretation and share the written summary. Audio stays on the device. See the [production prerequisites and validation plan](docs/production.md).
+
+
+Pet origin is optional. The API accepts a country code and a region name from the same country. The app bundles [country-region-data](https://github.com/country-regions/country-region-data/tree/1f21157a8d4e184fcfe0e85b3e9cd773d8a08053) under its [MIT license](mobile/locations/LICENSE.txt). Breed suggestions are curated and allow custom entries. The API image uses the named Docker build context `--build-context locations=mobile/locations` from the repository root.
