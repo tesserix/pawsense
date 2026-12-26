@@ -12,6 +12,7 @@ appId: com.tesserix.pawsense
 - tapOn: "Profile"
 - scrollUntilVisible:
     element: "Sign out"
+    centerElement: true
 - tapOn: "Sign out"
 - tapOn: "Continue with Apple"
 - tapOn:
@@ -33,6 +34,7 @@ appId: com.tesserix.pawsense
 - tapOn: "Profile"
 - scrollUntilVisible:
     element: "Sign out"
+    centerElement: true
 - tapOn: "Sign out"
 - tapOn: "Continue with Google"
 - tapOn: "Community"

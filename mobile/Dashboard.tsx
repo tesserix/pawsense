@@ -78,8 +78,8 @@ export default function Dashboard({ firstName, provider, pets, pet, select, edit
         <Text style={d.section}>Account</Text>
         <Row icon={UserRound} label="Edit account" onPress={account} />
         <Row icon={ShieldCheck} label="Privacy" onPress={() => Alert.alert('Privacy',
-          (__DEV__ ? 'Demo profiles stay in memory until the app reloads. ' : 'Your account stores your first name and pet profiles. ') +
-          'Photos stay on this device. The microphone test discards the clip after recording. No training or sound analysis is enabled.')} />
+          (feed ? 'Demo profiles stay in memory until the app reloads. ' : 'Your account stores your first name and pet profiles. ') +
+          'Profile photos stay on this device. Body language analysis sends six stills only after consent. The microphone test discards the clip after recording. No training or sound analysis is enabled.')} />
         <Row icon={LogOut} label="Sign out" onPress={exit} />
       </> : tab === 'Pets' ? <>
         <Text style={[d.display, { margin: 16 }]}>My pets</Text>

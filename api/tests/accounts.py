@@ -79,12 +79,13 @@ try:
     request(alice, "DELETE", path, expected=204)
     assert request(alice) == [second]
     route = "pets/" + second["id"] + "/observations"
-    invalid = {"consent": True, "duration_ms": 30001, "frames": []}
+    invalid = {"consent": True, "processing": "india-v1", "duration_ms": 30001, "frames": []}
     request("", "POST", route=route, data=invalid, expected=401)
     request(bob, "POST", route=route, data=invalid, expected=404)
     request(alice, "POST", route=route, data=invalid, expected=422)
     request(alice, "POST", route=route, data={**invalid, "duration_ms": 5000, "consent": False}, expected=422)
     request(alice, "POST", route=route, data={**invalid, "duration_ms": 5000, "frames": ["invalid"]*6}, expected=422)
+    request(alice, "POST", route=route, data={**invalid, "processing": "global"}, expected=422)
 finally:
     server.terminate()
     server.wait(timeout=10)

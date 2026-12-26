@@ -32,6 +32,8 @@ appId: com.tesserix.pawsense
 - assertVisible: "Record Mia"
 - scrollUntilVisible:
     element: "Sign out"
+    centerElement: true
+- waitForAnimationToEnd
 - tapOn:
     text: "Sign out"
     retryTapIfNoChange: true
@@ -50,6 +52,8 @@ appId: com.tesserix.pawsense
 - assertNotVisible: "Mia"
 - scrollUntilVisible:
     element: "Sign out"
+    centerElement: true
+- waitForAnimationToEnd
 - tapOn:
     text: "Sign out"
     retryTapIfNoChange: true

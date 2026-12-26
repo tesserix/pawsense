@@ -41,7 +41,7 @@ async function sample() {
 }
 
 export default function Observation({ name, back, analyze }: {
-  name: string, back: () => void, analyze?: (body: Clip & { consent: true }) => Promise<Result>
+  name: string, back: () => void, analyze?: (body: Clip & { consent: true, processing: 'india-v1' }) => Promise<Result>
 }) {
   const [clip, choose] = useState<Clip>()
   const [result, show] = useState<Result>()
@@ -52,7 +52,7 @@ export default function Observation({ name, back, analyze }: {
     fail('')
     try {
       if (send && analyze && clip) {
-        const answer = await analyze({ ...clip, consent: true })
+        const answer = await analyze({ ...clip, consent: true, processing: 'india-v1' })
         show(answer)
         choose(undefined)
       } else {
@@ -75,7 +75,7 @@ export default function Observation({ name, back, analyze }: {
     </View>}
     {!!problem && <Text style={s.error}>{problem}</Text>}
     {clip && (analyze ? <>
-      <Text style={s.copy}>With your consent, PawSense sends these six images and species to the Tesserix AI gateway. Your original video and audio stay here. A few frames can miss important cues.</Text>
+      <Text style={s.copy}>PawSense sends these six images and species through Tesserix to Google Vertex AI in Mumbai. If unavailable, AWS Bedrock may process them in Mumbai or Hyderabad, India. Your original video and audio stay here. A few frames can miss important cues.</Text>
       <Button label="I agree · Analyze frames" loading={busy} onPress={() => run(true)} />
     </> : <Text style={s.copy}>Local preview only. No frames were sent. AI requires a connected account.</Text>)}
     {summary && result && <>

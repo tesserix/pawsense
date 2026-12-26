@@ -13,6 +13,7 @@ appId: com.tesserix.pawsense
 - tapOn: "Profile"
 - scrollUntilVisible:
     element: "Sign out"
+    centerElement: true
 - tapOn: "Sign out"
 - tapOn: "Continue with Apple"
 - assertVisible: "Try a sniff walk"
