@@ -63,7 +63,11 @@ export default function Observation({ name, species, back, analyze, findVet }: {
         const next = await sample()
         if (next) { choose(next); show(undefined) }
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message === 'limit') {
+        fail('Analysis limit reached. Try again later. You can still find a vet.')
+        return
+      }
       fail(send ? 'Analysis unavailable. No conclusion was drawn. Try again later.' :
         'Choose a readable video up to 30 seconds. Make sure the pet is clearly visible.')
     } finally { wait(undefined) }

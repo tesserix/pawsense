@@ -13,6 +13,7 @@ import Observation from '../Observation'
 import CommunityScreen from '../CommunityScreen'
 import { demoCommunity } from '../community'
 import Recorder from '../Recorder'
+import { clearAbandonedRecordings } from '../localSound'
 import SignIn, { demoMode, type Session, type Provider } from '../SignIn'
 import { Button, Field, Page, s } from '../ui'
 
@@ -23,6 +24,11 @@ const localCommunity = demoMode ? demoCommunity() : undefined
 const api = process.env.EXPO_PUBLIC_API_URL
 
 export default function Home() {
+  useEffect(() => {
+    try { clearAbandonedRecordings() } catch {
+      Alert.alert('Temporary audio', 'Could not clear an earlier recording. Restart the app to retry.')
+    }
+  }, [])
   const [session, set] = useState<Session>()
   const [checking, check] = useState(!demoMode)
   const [unavailable, warn] = useState(false)
@@ -170,7 +176,7 @@ function Profiles({ token, owner, provider, exit }: Session & { exit: () => void
     analyze={token ? body => request('pets/' + selected.id + '/observations', 'POST', body) : undefined} />
   if (selected && community && localCommunity) return <CommunityScreen data={localCommunity}
     owner={provider} pet={selected} back={() => connect(false)} />
-  if (selected && recording) return <Recorder pet={selected.name} back={() => record(false)} />
+  if (selected && recording) return <Recorder key={owner + selected.id} pet={selected.name} species={selected.species} back={() => record(false)} />
   if (!username) return <Page title="Set up account" back={busy ? undefined : exit}>
     {busy ? <Text style={s.copy}>Loading account…</Text> : <>
       <Text style={s.heading}>Choose a unique username</Text>

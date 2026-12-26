@@ -8,6 +8,7 @@
 !references/library.json
 !pawsense-vet-v2.json
 !migrations/004_care.sql
+!migrations/005_paid_usage.sql
 !pawsense-v2.json
 !migrations/003_birds.sql
 !migrate.py

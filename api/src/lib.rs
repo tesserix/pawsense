@@ -1,3 +1,4 @@
+mod budget;
 mod care;
 mod observations;
 pub mod pets;

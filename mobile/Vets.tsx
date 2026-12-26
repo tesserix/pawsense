@@ -47,7 +47,7 @@ export default function Vets({ back, post, urgent = false }: { back: () => void,
       if (!results.length) report('No matches. Try another town or switch to all clinics.')
     } catch (e) {
       if (id === active.current) report(e instanceof Error && e.message === 'limit'
-        ? 'Hourly search limit reached. You can still use Google Maps.'
+        ? 'Search limit reached. You can still use Google Maps.'
         : 'Could not find clinics. Try a town or open Google Maps below.')
     } finally { if (id === active.current) waiting(false) }
   }

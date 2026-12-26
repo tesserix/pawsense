@@ -125,6 +125,23 @@ try:
     request(bob, "POST", route=chat, data=turn, expected=404)
     for changes in ({"consent":False}, {"answers":[]}, {"photo":"invalid"}, {"species":"dog"}):
         request(alice, "POST", route=chat, data={**turn, **changes}, expected=422)
+    # The CI database is local to this job. Exhaust the shared cap before any network call.
+    def admin_sql(statement):
+        return subprocess.check_output(
+            ["psql", "-h", "localhost", "-U", "postgres", "-v", "ON_ERROR_STOP=1",
+             "-At", "-c", statement], text=True).strip()
+    assert admin_sql("SELECT count(*) FROM paid_usage") == "0"
+    admin_sql("INSERT INTO paid_usage VALUES ('chat',date_trunc('minute',now()),1,"
+              "(now() AT TIME ZONE 'UTC')::date,1500)")
+    request(alice, "POST", route=chat, data=turn, expected=429)
+    assert admin_sql("SELECT sum(chat_calls) FROM accounts") == "0"
+    assert admin_sql("SELECT day_calls FROM paid_usage WHERE kind='chat'") == "1500"
+    # Independent transactions race for the last two slots of a UTC day.
+    admin_sql("INSERT INTO paid_usage VALUES ('places',date_trunc('minute',now()),1,"
+              "(now() AT TIME ZONE 'UTC')::date,598)")
+    with ThreadPoolExecutor(max_workers=6) as workers:
+        winners = list(workers.map(lambda _: admin_sql("SELECT reserve_shared_budget('places')"), range(8)))
+    assert winners.count("t") == 2 and winners.count("f") == 6
     request("", "POST", route="vets", data={"area":"Melbourne"}, expected=401)
     for bad in ({}, {"lat":91,"lng":0}, {"area":" "}, {"lat":0,"lng":0,"area":"X"}):
         request(alice, "POST", route="vets", data=bad, expected=422)

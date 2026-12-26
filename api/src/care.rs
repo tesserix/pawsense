@@ -1,3 +1,4 @@
+use crate::budget::{Operation, reserve};
 use crate::observations::{gateway, valid_frame};
 use crate::pets::{Accounts, Owner};
 use axum::{
@@ -22,19 +23,6 @@ pub fn routes() -> Router<Accounts> {
         .route("/v1/pets/{id}/vet-chat", post(chat))
         .route("/v1/vets", post(vets))
         .layer(tower_http::limit::RequestBodyLimitLayer::new(124_000))
-}
-
-async fn reserve(owner: &Owner, state: &Accounts, kind: &str) -> Result<(), StatusCode> {
-    let mut tx = owner.transaction(&state.pool).await?;
-    let ok: bool = sqlx::query_scalar("SELECT reserve_care($1)")
-        .bind(kind)
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(|_| BUSY)?;
-    if !ok {
-        return Err(StatusCode::TOO_MANY_REQUESTS);
-    }
-    tx.commit().await.map_err(|_| BUSY)
 }
 
 #[derive(Deserialize, Serialize)]
@@ -84,7 +72,7 @@ async fn chat(
     if !frames.iter().all(|f| valid_frame(f)) {
         return Err(INVALID);
     }
-    reserve(&owner, &state, "chat").await?;
+    reserve(&owner, &state, Operation::Chat).await?;
     let input = json!({"species":species,"answers":intake.answers,"frames":frames});
     gateway(owner.id(), input, "/vet_agent.py")
         .await
@@ -144,7 +132,7 @@ async fn vets(
     let (method, body) = search.query()?;
     let key = std::env::var("PAWSENSE_PLACES").map_err(|_| BUSY)?;
     let _permit = SEARCH.try_acquire().map_err(|_| BUSY)?;
-    reserve(&owner, &state, "places").await?;
+    reserve(&owner, &state, Operation::Places).await?;
     let mask = concat!(
         "places.id,places.displayName,places.formattedAddress,places.location,",
         "places.rating,places.userRatingCount,places.internationalPhoneNumber,",

@@ -1,3 +1,4 @@
+use crate::budget::{Operation, reserve};
 use crate::pets::{Accounts, Owner};
 use axum::{
     Json, Router,
@@ -191,15 +192,7 @@ async fn observe(
     .await
     .map_err(|_| UNAVAILABLE)?
     .ok_or(INVALID)?;
-    let mut tx = owner.transaction(&state.pool).await?;
-    let reserved: bool = sqlx::query_scalar("SELECT reserve_observation()")
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(|_| UNAVAILABLE)?;
-    if !reserved {
-        return Err(StatusCode::TOO_MANY_REQUESTS);
-    }
-    tx.commit().await.map_err(|_| UNAVAILABLE)?;
+    reserve(&owner, &state, Operation::Observation).await?;
     let input = json!({"species": species, "frames": frames});
     let cue: Cue = gateway(owner.id(), input, "/observation_agent.py")
         .await
