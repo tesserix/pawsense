@@ -1,0 +1,48 @@
+name: Connect Google sign-in
+on: workflow_dispatch
+permissions:
+  id-token: write
+jobs:
+  configure:
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          aws-region: ap-south-1
+          allowed-account-ids: ${{ vars.PRODUCTION_ACCOUNT }}
+          role-to-assume: arn:aws:iam::${{ vars.PRODUCTION_ACCOUNT }}:role/pawsense-production-provision
+          mask-aws-account-id: true
+      - name: Register Google federation and public code client without exporting credentials
+        env:
+          POOL_ID: ${{ vars.POOL_ID }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess
+          def aws(service, action, **props):
+              result = subprocess.run(["aws",service,action,"--cli-input-json","file:///dev/stdin","--output","json"],
+                                      input=json.dumps(props).encode(),capture_output=True)
+              if result.returncode:
+                  import re
+                  reason = re.search(rb"error occurred \(([A-Za-z]+)\)", result.stderr)
+                  raise SystemExit(action + " failed " + (reason[1].decode() if reason else ""))
+              return json.loads(result.stdout)
+          pool = os.environ["POOL_ID"]
+          def cognito(action, **props):
+              return aws("cognito-idp", action, UserPoolId=pool, **props)
+          if not any(p["ProviderName"]=="Google" for p in cognito("list-identity-providers")["Providers"]):
+              key = json.loads(aws("secretsmanager","get-secret-value",SecretId="pawsense/production/pawsense-google")["SecretString"])
+              cognito("create-identity-provider",ProviderName="Google",ProviderType="Google",
+                      ProviderDetails={**key, "authorize_scopes":"openid email profile"},
+                      AttributeMapping={"username":"sub"})
+          name="pawsense-production-mobile"
+          if not any(p["ClientName"]==name for p in cognito("list-user-pool-clients")["UserPoolClients"]):
+              cognito("create-user-pool-client",ClientName=name,GenerateSecret=False,AllowedOAuthFlowsUserPoolClient=True,
+                      AllowedOAuthFlows=["code"],AllowedOAuthScopes=["openid"],SupportedIdentityProviders=["Google"],
+                      CallbackURLs=["pawsense://callback"],ExplicitAuthFlows=["ALLOW_REFRESH_TOKEN_AUTH"],
+                      PreventUserExistenceErrors="ENABLED",EnableTokenRevocation=True,AccessTokenValidity=30,
+                      IdTokenValidity=30,RefreshTokenValidity=1,TokenValidityUnits={"AccessToken":"minutes","IdToken":"minutes","RefreshToken":"days"})
+          print("Google federation and code client ready")
+          PY
