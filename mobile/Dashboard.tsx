@@ -1,4 +1,5 @@
 import { countryName } from './profile'
+import { MapPin, Stethoscope } from 'lucide-react-native'
 import { useState, type ReactNode } from 'react'
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -25,7 +26,8 @@ function Tile({ icon: Icon, label, onPress }: { icon: LucideIcon, label: string,
   </Pressable>
 }
 
-export default function Dashboard({ pending, username, provider, pets, pet, select, edit, add, record, exit, community, feed, observe }: {
+export default function Dashboard({ pending, username, provider, pets, pet, select, edit, add, record, exit, community, feed, observe, care }: {
+  care?: (mode:'vets'|'chat') => void
   pending: { add: boolean, edit: boolean }, username: string, provider: string, pets: Pet[], pet: Pet, select: (p: Pet) => void, edit: () => void,
   add: () => void, record: () => void, exit: () => void, observe: () => void, community?: () => void, feed?: ReactNode
 }) {
@@ -33,6 +35,10 @@ export default function Dashboard({ pending, username, provider, pets, pet, sele
   const inset = useSafeAreaInsets()
   const name = pet.name
   const theme = colors[pet.color ?? 'rose']
+  const help = care && <View style={d.tiles}>
+    <Tile label="Vet AI" icon={Stethoscope} onPress={() => care('chat')} />
+    <Tile label="Vets near me" icon={MapPin} onPress={() => care('vets')} />
+  </View>
   const speciesLabel = (value: string) => value[0].toUpperCase() + value.slice(1)
   const about = [speciesLabel(pet.species), pet.breed].filter(Boolean).join(' · ')
   const card = <Pressable accessibilityRole="button" accessibilityLabel={'Record ' + name} onPress={record}
@@ -72,6 +78,7 @@ export default function Dashboard({ pending, username, provider, pets, pet, sele
           <View style={d.avatar}><Text style={s.heading}>{Array.from(username)[0]?.toUpperCase()}</Text></View>
         </View>
         {tiles}
+        {help}
         {card}
         <Text style={d.section}>My pets</Text>{petList}
         <Row icon={Video} label="Body language" onPress={observe} />
@@ -79,10 +86,11 @@ export default function Dashboard({ pending, username, provider, pets, pet, sele
         <Text style={d.section}>Account</Text>
         <Row icon={ShieldCheck} label="Privacy" onPress={() => Alert.alert('Privacy',
           (feed ? 'Demo profiles stay in memory until the app reloads. ' : 'Your account stores your username and pet profiles. ') +
-          'Profile photos stay on this device. Body language analysis sends six stills only after consent. The microphone test discards the clip after recording. No training or sound analysis is enabled.')} />
+          'Profile photos stay on this device. Body language sends six stills after consent. Vet AI sends your answers and any attached photo. Clinic search uses Google Places and foreground location or a typed area. The microphone test discards the recording.')} />
         <Row icon={LogOut} label="Sign out" onPress={exit} />
       </> : tab === 'Pets' ? <>
         <Text style={[d.display, { margin: 16 }]}>My pets</Text>
+        {help}
         {petList}
         <View style={{ height: 20 }} />{tiles}{card}
       </> : <>
