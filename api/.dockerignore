@@ -4,6 +4,8 @@
 !startup.py
 !observation_agent.py
 !vet_agent.py
+!reference_library.py
+!references/library.json
 !pawsense-vet.json
 !migrations/004_care.sql
 !pawsense-v2.json

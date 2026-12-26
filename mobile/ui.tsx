@@ -36,6 +36,7 @@ export function Page({ title, back, children, follow }: { title?: string, back?:
     </View>}
     <KeyboardAvoidingView style={s.page} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={s.body}
+        onLayout={follow ? () => scroll.current?.scrollToEnd({ animated: true }) : undefined}
         onContentSizeChange={follow ? () => scroll.current?.scrollToEnd({ animated: true }) : undefined}>{children}</ScrollView>
     </KeyboardAvoidingView>
   </SafeAreaView>

@@ -106,6 +106,7 @@ jobs:
           pip install requests "$(sed -n 's/^RUN pip install --no-cache-dir "\(https:.*whl#sha256=.*\)"$/\1/p' api/Dockerfile)"
           PYTHONPATH=api python api/tests/agent_check.py
           PYTHONPATH=api python api/tests/vet_check.py
+          python api/tests/reference_check.py
   delivery:
     runs-on: ubuntu-latest
     steps:

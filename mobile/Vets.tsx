@@ -32,7 +32,8 @@ export default function Vets({ back, post, urgent = false }: { back: () => void,
           report('Location is off. Enter a town or postcode, or enable location in Settings.')
           return
         }
-        const position = await Promise.race([
+        const recent = await Location.getLastKnownPositionAsync({ maxAge: 60000, requiredAccuracy: 500 })
+        const position = recent ?? await Promise.race([
           Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
           new Promise<never>((_, reject) => setTimeout(() => reject(Error('location')), 10000)),
         ])

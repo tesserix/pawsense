@@ -251,6 +251,11 @@ pub(crate) async fn gateway<T: serde::de::DeserializeOwned>(
         .spawn()?;
     input["owner"] = json!(owner);
     input["token"] = json!(token);
+    if script == "/vet_agent.py"
+        && let Ok(references) = var("PAWSENSE_REFERENCES")
+    {
+        input["pack"] = serde_json::from_str(&references)?;
+    }
     let mut pipe = child.stdin.take().ok_or("missing agent input")?;
     pipe.write_all(&serde_json::to_vec(&input)?).await?;
     drop(pipe);

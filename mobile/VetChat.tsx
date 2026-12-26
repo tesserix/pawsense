@@ -1,6 +1,6 @@
 import Vets from './Vets'
 import { useState } from 'react'
-import { Image, Share, Text, TextInput, View } from 'react-native'
+import { Image, Keyboard, Linking, Share, Text, TextInput, View } from 'react-native'
 import { launchImageLibraryAsync } from 'expo-image-picker'
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator'
 import { File } from 'expo-file-system'
@@ -10,6 +10,7 @@ import { emergencyAdvice } from './video'
 import type { Pet } from './Pet'
 
 type Reply = {
+  note?: string, sources?: {source:string, url:string}[]
   urgency: 'emergency'|'same_day'|'appointment', prompt: string, question: string, photo: boolean,
   explanation: string, action: string, warning: string, discussion: string
 }
@@ -48,9 +49,11 @@ export default function VetChat({ pet, back, post }: {pet: Pet, back: () => void
   const done = answer?.question === 'finish'
   const prompt = answer?.prompt || 'What have you noticed about ' + pet.name + '?'
   const summary = [pet.name, ...turns.flatMap(t => [t.prompt,t.text]), answer && titles[answer.urgency],
-    answer?.explanation, answer?.action, answer?.warning, answer?.discussion, reminder].filter(Boolean).join('\n\n')
+    answer?.explanation, answer?.action, answer?.warning, answer?.discussion, answer?.note,
+    ...(answer?.sources?.map(item => item.source+' '+item.url) ?? []), reminder].filter(Boolean).join('\n\n')
   async function send() {
     if (!text.trim() || busy) return
+    Keyboard.dismiss()
     const next = [...turns,{question:answer?.question ?? 'start',prompt,text:text.trim().replace(/[\u0000-\u001f\u007f]/g,' ')}]
     if (emergency(text)) { flag(true); attach(undefined); return }
     wait(true)
@@ -99,7 +102,7 @@ export default function VetChat({ pet, back, post }: {pet: Pet, back: () => void
         <Button label="Share with your vet" variant="secondary" onPress={() => Share.share({ message:summary })} />
       </> : <>
         <Text style={s.name}>{prompt}</Text>
-        <TextInput style={[s.input,{minHeight:82,maxHeight:140,paddingTop:12}]} multiline accessibilityLabel="Message" value={text}
+        <TextInput testID="vet-message" style={[s.input,{minHeight:82,maxHeight:140,paddingTop:12}]} multiline accessibilityLabel="Message" value={text}
           placeholder="Describe the signs or say you’re unsure" maxLength={700} editable={!busy} onChangeText={input} />
         {immediate && <Button label="Find emergency vets now" onPress={() => find(true)} />}
         {photo ? <View style={{flexDirection:'row',alignItems:'center'}}>
@@ -114,6 +117,15 @@ export default function VetChat({ pet, back, post }: {pet: Pet, back: () => void
         <Button label="Send" loading={busy} disabled={!text.trim()} onPress={send} />
       </>}
     </>}
+    {!urgent && answer?.sources?.length ? <View style={{gap:6,padding:12,borderRadius:12,backgroundColor:'#F5F6F7'}}>
+      <Text style={s.name}>Veterinary references</Text>
+      {done && <Text style={s.copy}>{answer.note}</Text>}
+      {answer.sources.map(item => <Text key={item.url} accessibilityRole="link"
+        style={[s.hint,{textDecorationLine:'underline',paddingVertical:6}]}
+        onPress={() => { if (item.url.startsWith('https://')) Linking.openURL(item.url).catch(() => fail('Unable to open reference.')) }}>
+        {item.source}
+      </Text>)}
+    </View> : null}
     {(urgent || done) && <Button label="Start over" variant="ghost" onPress={reset} />}
   </Page>
 }

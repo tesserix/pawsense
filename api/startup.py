@@ -40,6 +40,12 @@ def secret(name):
 
 
 def configure():
+    from reference_library import load_library
+    try:
+        os.environ["PAWSENSE_REFERENCES"] = json.dumps(load_library(), ensure_ascii=False)
+        print("Verified veterinary references from S3", file=sys.stderr, flush=True)
+    except Exception as error:
+        print("Veterinary references unavailable", type(error).__name__, file=sys.stderr, flush=True)
     grant = secret("solo")
     try:
         os.environ["PAWSENSE_PLACES"] = secret("places")["key"]

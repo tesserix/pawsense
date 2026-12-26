@@ -4,6 +4,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from reference_library import context, select_entries
 
 from pydantic import BaseModel, ConfigDict, model_validator
 from observation_agent import (
@@ -111,7 +112,7 @@ def guidance(decision, species, answers, has_photo):
                 explanation=explanation, action=action, warning=warning, discussion=discussion)
 
 
-async def consult(species, answers, frames, owner, token, send=post):
+async def consult(species, answers, frames, owner, token, send=post, pack=None):
     if species not in SKILLS or not token or len(frames) > 1 or not 1 <= len(answers) <= 4:
         raise ValueError("Invalid intake")
     if any(a["question"] not in QUESTIONS.keys() | {"start"} for a in answers):
@@ -127,9 +128,21 @@ async def consult(species, answers, frames, owner, token, send=post):
         owner=Owner(team=PRODUCT, service="pawsense-api", contact="https://github.com/tesserix/pawsense/issues"),
         evaluation_suite="api/tests/vet_check.py", known_tools=(),
     )
-    text = json.dumps({"species":species,"answers":answers}, ensure_ascii=False)
+    pack = pack or {}
+    history = " ".join(a["text"] for a in answers)
+    refs = context(pack, species, history)
+    if (refs and refs[0].get("review") == "human_exposure"
+            and re.search(r"ate|swallowed|licked|gave|ingested|took|eaten", history, re.I)):
+        return guidance(Decision(topic="toxin", urgency="emergency", question="finish", photo=False),
+                        species, answers, False)
+    text = json.dumps({"species":species,"answers":answers,"references":refs}, ensure_ascii=False)
     decision = await run_skill(declared, CONTRACT["output"], frames, token, owner, send, text)
-    return guidance(decision, species, answers, bool(frames))
+    result = guidance(decision, species, answers, bool(frames))
+    entries = select_entries(pack, species, decision.topic)
+    if entries and result["urgency"] != "emergency":
+        result["note"] = entries[0]["note"]
+        result["sources"] = [{"source":e["source"],"url":e["url"]} for e in entries]
+    return result
 
 
 if __name__ == "__main__":

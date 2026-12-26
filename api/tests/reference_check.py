@@ -23,3 +23,34 @@ for entry in pack["entries"]:
     assert entry["question"] in contract["output"]["schema"]["properties"]["question"]["enum"]
     assert all(unit not in entry["note"].lower() for unit in ("mg/kg"," mg"," ml","twice daily"))
 print(len(pack["entries"]), "reference entries checked")
+
+import sys
+import io
+import hashlib
+sys.path.insert(0, str(root))
+from reference_library import retrieve, select_entries, context
+
+raw = (root / "references/library.json").read_bytes()
+digest = hashlib.sha256(raw).hexdigest()
+class Store:
+    def list_objects_v2(self, **kwargs):
+        self.prefix = kwargs["Prefix"]
+        return {"Contents":[{"Key":kwargs["Prefix"]+"library.json"}]}
+
+    def get_object(self, **kwargs):
+        assert kwargs["Key"] == self.prefix+"library.json"
+        return {"Body":io.BytesIO(raw)}
+
+assert retrieve(Store(),digest) == pack
+try:
+    retrieve(Store(),"0"*64)
+except ValueError:
+    pass
+else:
+    raise AssertionError("accepted unpinned source")
+assert "Miller" in select_entries(pack,"dog","skin")[0]["source"]
+assert "Taylor" in select_entries(pack,"cat","urinary")[0]["source"]
+assert not select_entries(pack,"dog","feathers")
+assert not select_entries(pack,"bird","unrelated")
+assert context(pack,"cat","ate paracetamol")[0]["review"] == "human_exposure"
+assert context(pack,"dog","itchy ear")[0]["topic"] == "skin"
