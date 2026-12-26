@@ -1,0 +1,37 @@
+name: Check SST state access
+on: workflow_dispatch
+permissions:
+  id-token: write
+jobs:
+  state:
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          aws-region: ap-south-1
+          allowed-account-ids: ${{ vars.PRODUCTION_ACCOUNT }}
+          role-to-assume: arn:aws:iam::${{ vars.PRODUCTION_ACCOUNT }}:role/pawsense-production-deploy
+          mask-aws-account-id: true
+      - name: Report only AWS response codes for SST reads
+        run: |
+          pip install -q boto3
+          python - <<'PY'
+          import boto3,json
+          from botocore.exceptions import ClientError
+          sm=boto3.client("ssm")
+          bucket=json.loads(sm.get_parameter(Name="/sst/bootstrap")["Parameter"]["Value"])["state"]
+          s3=boto3.client("s3")
+          failures=[]
+          for key in ["app/pawsense/production.json","secret/pawsense/production.json","secret/pawsense/_fallback.json"]:
+              try:
+                  s3.get_object(Bucket=bucket,Key=key)["Body"].close()
+                  print(key,"available")
+              except ClientError as error:
+                  code=error.response["Error"]["Code"]
+                  print(key,code)
+                  if code!="NoSuchKey": failures.append(key)
+          if failures: raise SystemExit(1)
+          PY
