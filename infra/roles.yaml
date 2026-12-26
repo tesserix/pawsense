@@ -1,0 +1,134 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: PawSense production roles, private image repository and compute cluster
+Parameters:
+  StateBucket:
+    Type: String
+    AllowedPattern: 'sst-state-[a-z0-9]+'
+  ProductionAccount:
+    Type: String
+    AllowedPattern: '[0-9]{12}'
+Rules:
+  Target:
+    Assertions:
+      - Assert: !And
+          - !Equals [!Ref 'AWS::AccountId', !Ref ProductionAccount]
+          - !Equals [!Ref 'AWS::Region', ap-south-1]
+        AssertDescription: Use only the production account in Mumbai
+Resources:
+  Images:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RepositoryName: pawsense-production/api
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration: {ScanOnPush: true}
+  Logs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: /ecs/pawsense-production
+      RetentionInDays: 30
+  Cluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: pawsense-production
+  Runtime:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: pawsense-production-runtime
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ecs-tasks.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref 'AWS::AccountId'}
+              ArnLike: {'aws:SourceArn': !Sub 'arn:aws:ecs:ap-south-1:${AWS::AccountId}:*'}
+  Execution:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: pawsense-production-execution
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ecs-tasks.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref 'AWS::AccountId'}
+              ArnLike: {'aws:SourceArn': !Sub 'arn:aws:ecs:ap-south-1:${AWS::AccountId}:*'}
+      Policies:
+        - PolicyName: PullAndLog
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: '*'
+              - Effect: Allow
+                Action: [ecr:BatchCheckLayerAvailability, ecr:GetDownloadUrlForLayer, ecr:BatchGetImage]
+                Resource: !GetAtt Images.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt Logs.Arn
+  Deploy:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: pawsense-production-deploy
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub 'arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:tesserix@263674381/pawsense@1511873228:environment:production
+      Policies:
+        - PolicyName: ReleasePawSense
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [ec2:DescribeSubnets, ec2:DescribeSecurityGroups, ec2:DescribeSecurityGroupRules, elasticloadbalancing:DescribeTargetGroups, elasticloadbalancing:DescribeTags, ecr:GetAuthorizationToken, ecs:DescribeTaskDefinition]
+                Resource: '*'
+                Condition:
+                  StringEquals: {'aws:RequestedRegion': ap-south-1}
+              - Effect: Allow
+                Action: [ecr:BatchCheckLayerAvailability, ecr:CompleteLayerUpload, ecr:DescribeImages, ecr:InitiateLayerUpload, ecr:PutImage, ecr:UploadLayerPart, ecr:BatchGetImage]
+                Resource: !GetAtt Images.Arn
+              - Effect: Allow
+                Action: iam:PassRole
+                Resource: [!GetAtt Runtime.Arn, !GetAtt Execution.Arn]
+                Condition:
+                  StringEquals: {iam:PassedToService: ecs-tasks.amazonaws.com}
+              - Effect: Allow
+                Action: [ecs:RegisterTaskDefinition, ecs:CreateService, ecs:UpdateService, ecs:DescribeServices, ecs:ListTagsForResource, ecs:TagResource]
+                Resource:
+                  - !Sub 'arn:aws:ecs:ap-south-1:${AWS::AccountId}:service/pawsense-production/pawsense-production-api'
+                  - !Sub 'arn:aws:ecs:ap-south-1:${AWS::AccountId}:task-definition/pawsense-production-api:*'
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource:
+                  - !Sub 'arn:aws:ssm:ap-south-1:${AWS::AccountId}:parameter/sst/bootstrap'
+                  - !Sub 'arn:aws:ssm:ap-south-1:${AWS::AccountId}:parameter/sst/passphrase/pawsense/production'
+              - Effect: Allow
+                Action: ssm:PutParameter
+                Resource: !Sub 'arn:aws:ssm:ap-south-1:${AWS::AccountId}:parameter/sst/passphrase/pawsense/production'
+                Condition:
+                  Bool: {'ssm:Overwrite': 'false'}
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource:
+                  - !Sub 'arn:aws:s3:::${StateBucket}/*/pawsense/production.json'
+                  - !Sub 'arn:aws:s3:::${StateBucket}/*/pawsense/production/*'
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub 'arn:aws:s3:::${StateBucket}'
+                Condition:
+                  StringLike: {s3:prefix: ['*/pawsense/production*']}

@@ -37,3 +37,6 @@ The simulator flows share one temporary session. Run profiles first, then profil
 In the local demo, Home opens a feed for the selected pet. Join friends feed makes a limited discovery profile visible, then use Community to connect two pets. Accepted friends see each other's feed and can reply with suggestions. A sale conversation grants no feed access. Use Photo, Tip or Blog to compose and run the feed flow after the community simulation.
 
 Authors can open the native share sheet for their own post text or photo. Compatible destinations depend on the installed apps. The app never auto-publishes, exports replies or embeds social tokens. Friends can still take screenshots. Sharing outside the app can create permanent copies. The prototype stores post data in memory and processed images in the app cache. For public release, add a server-side friendship check on every media read, image cleanup and moderation, report and block tools, and explicit controls over sharing older posts.
+
+## Body language
+From Profile, select Body language and review six stills from a video up to 30 seconds. Demo sessions stop at preview. A connected owner can consent to send the stills for a tentative interpretation and share the written summary. Audio stays on the device. See the [production prerequisites and validation plan](docs/production.md).

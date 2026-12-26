@@ -84,7 +84,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: pipx run cfn-lint infra/data.yaml -r ap-south-1
+      - run: pipx run cfn-lint infra/*.yaml -r ap-south-1
   delivery:
     runs-on: ubuntu-latest
     steps:
