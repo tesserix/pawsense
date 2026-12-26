@@ -52,7 +52,10 @@ function suggestions(names: string) {
 }
 const dogBreeds = suggestions(dogs)
 const catBreeds = suggestions(cats)
-export const breedsFor = (species: string) => species === 'cat' ? catBreeds : dogBreeds
+const birds = ['African grey parrot', 'Amazon parrot', 'Budgerigar', 'Canary', 'Cockatiel', 'Cockatoo',
+  'Conure', 'Dove', 'Eclectus parrot', 'Finch', 'Indian ringneck', 'Lorikeet', 'Lovebird', 'Macaw',
+  'Parrotlet', 'Pigeon', 'Quaker parrot', 'Senegal parrot', 'Unknown']
+export const breedsFor = (species: string) => species === 'bird' ? birds : species === 'cat' ? catBreeds : dogBreeds
 
 export function pairFields(width: number, fontScale: number) {
   return (width - 44) / 2 >= 154 * Math.max(1, fontScale)

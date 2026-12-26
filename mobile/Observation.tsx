@@ -5,7 +5,7 @@ import { createVideoPlayer } from 'expo-video'
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator'
 import { File } from 'expo-file-system'
 import { Button, Page, s } from './ui'
-import { progressLabel, times } from './video'
+import { emergencyAdvice, progressLabel, times } from './video'
 
 type Clip = { frames: string[], duration_ms: number }
 type Result = { observation: string, interpretation: string, alternative: string, next_step: string }
@@ -40,7 +40,8 @@ async function sample() {
   } finally { player.release() }
 }
 
-export default function Observation({ name, back, analyze }: {
+export default function Observation({ name, species, back, analyze }: {
+  species: string
   name: string, back: () => void, analyze?: (body: Clip & { consent: true, processing: 'india-v1' }) => Promise<Result>
 }) {
   const [clip, choose] = useState<Clip>()
@@ -70,6 +71,9 @@ export default function Observation({ name, back, analyze }: {
     'Visual clues only. This cannot establish intent or diagnose illness.'].join('\n\n')
   return <Page title="Body language" back={busy ? undefined : back}>
     <Text style={s.heading}>What is {name} doing?</Text>
+    <View style={{ padding: 10, backgroundColor: '#FFF3EE', borderRadius: 10 }}>
+      <Text style={[s.hint, { color: '#823619' }]}>{emergencyAdvice(species)}</Text>
+    </View>
     {!clip && !result && !step && <Text style={s.copy}>Choose a video up to 30 seconds. Keep your whole pet in view and avoid people or personal details.</Text>}
     {clip && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
       {clip.frames.map((frame,i) => <Image resizeMode="contain" key={i} accessibilityLabel={'Moment ' + (i+1)}
@@ -88,7 +92,8 @@ export default function Observation({ name, back, analyze }: {
     {summary && result && <>
       <Text style={s.heading}>Visible cues</Text><Text style={s.copy}>{result.observation}</Text>
       <Text style={s.heading}>Possible explanation</Text><Text style={s.copy}>{result.interpretation}</Text>
-      <Text style={s.copy}>{result.alternative}</Text><Text style={s.copy}>{result.next_step}</Text>
+      <Text style={s.copy}>{result.alternative}</Text>
+      <Text style={s.heading}>What to do next</Text><Text style={s.copy}>{result.next_step}</Text>
       <Text style={s.hint}>Visual clues only. This cannot establish intent or diagnose illness.</Text>
       <Button label="Share summary" onPress={() => Share.share({ message: summary })} />
     </>}

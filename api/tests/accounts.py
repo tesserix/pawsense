@@ -108,6 +108,10 @@ try:
     assert request(alice, "PUT", path, {**dog, "name": "Pep"})["name"] == "Pep"
     request(alice, "DELETE", path, expected=204)
     assert request(alice) == [second]
+    bird = request(alice, "POST", data={"name": "Pico", "species": "bird", "breed": "Cockatiel"})
+    assert bird["species"] == "bird" and request(bob) == []
+    request(bob, "DELETE", "/" + bird["id"], expected=404)
+    request(alice, "POST", data={"name": "Other", "species": "unsupported"}, expected=422)
     route = "pets/" + second["id"] + "/observations"
     invalid = {"consent": True, "processing": "india-v1", "duration_ms": 30001, "frames": []}
     request("", "POST", route=route, data=invalid, expected=401)

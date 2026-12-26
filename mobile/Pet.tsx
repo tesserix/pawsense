@@ -20,6 +20,15 @@ export function Portrait({ pet, size }: { pet: Pet, size: number }) {
   const dog = pet.species === 'dog'
   const style = { width: size, height: size, borderRadius: size / 2 }
   if (pet.photo) return <Image style={style} source={{ uri: pet.photo }} />
+  if (pet.species === 'bird') return <View style={{ ...style, backgroundColor: colors[pet.color ?? 'sky'] }}>
+    <Svg width={size} height={size} viewBox="0 0 100 100">
+      <Path d="M18 79 Q23 65 23 44 A28 28 0 1 1 79 44 Q79 91 18 79" fill="#288779" />
+      <Ellipse cx="39" cy="57" rx="19" ry="13" fill="#8CD5BD" />
+      <Path d="M72 40 Q90 38 91 54 L70 51Z" fill="#E98937" />
+      <Circle cx="59" cy="36" r="8" fill="white" />
+      <Circle cx="61" cy="36" r="5" fill="#252529" />
+    </Svg>
+  </View>
   return <View style={{ ...style, backgroundColor: colors[pet.color ?? 'rose'], overflow: 'hidden' }}>
     <Svg width={size} height={size} viewBox="0 0 100 100">
       <Ellipse cx="50" cy="98" rx="29" ry="27" fill={dog ? '#B56839' : '#69758A'} />
@@ -152,15 +161,15 @@ export function PetForm({ owner, initial, first, busy, error, close, save, remov
     </View>
     {!!pet.photo && <Button variant="ghost" label="Use illustration" onPress={() => patch({ photo: undefined })} />}
     <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 12 }}>
-      {['dog','cat'].map(species => <View key={species} style={{ flex: 1 }}>
-        <Choice name={species === 'dog' ? 'Dog' : 'Cat'} active={pet.species === species} choose={() => { if (species !== pet.species) patch({ species, breed: undefined }) }} />
+      {['dog','cat','bird'].map(species => <View key={species} style={{ flex: 1 }}>
+        <Choice name={species[0].toUpperCase() + species.slice(1)} active={pet.species === species} choose={() => { if (species !== pet.species) patch({ species, breed: undefined }) }} />
       </View>)}
     </View>
     <View style={pair}>
       <View style={column}><Field label="Pet name" placeholder="Name" value={pet.name} change={name => patch({ name })} /></View>
       <View style={column}><Field label="Birthday" placeholder="DD/MM/YYYY" value={date} change={value => patch({}, value)} limit={10} /></View>
     </View>
-    <ProfilePicker label="Breed" value={pet.breed} options={breedsFor(pet.species)} custom select={breed => patch({ breed })} />
+    <ProfilePicker label={pet.species === 'bird' ? 'Bird type' : 'Breed'} value={pet.breed} options={breedsFor(pet.species)} custom select={breed => patch({ breed })} />
     <View style={pair}>
       <View style={column}><ProfilePicker label="Country of origin" value={countryName(pet.country)} options={countryNames}
         select={name => {

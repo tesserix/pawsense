@@ -74,7 +74,10 @@ jobs:
       - uses: actions/checkout@v7
       - env:
           PGPORT: ${{ job.services.postgres.ports[5432] }}
-        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f api/migrations/001_pets.sql -f api/migrations/002_usernames.sql -f api/tests/isolation.sql
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f api/migrations/001_pets.sql -f api/migrations/002_usernames.sql
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -1 -f api/migrations/003_birds.sql -f api/migrations/003_birds.sql
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f api/tests/isolation.sql
       - working-directory: api
         env:
           PGPORT: ${{ job.services.postgres.ports[5432] }}

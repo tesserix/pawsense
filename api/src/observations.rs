@@ -38,6 +38,84 @@ struct Reading {
 
 fn interpret(species: &str, cue: &str) -> Reading {
     match (species, cue) {
+        ("dog" | "cat" | "bird", "collapse_concern") => Reading {
+            observation: "There may be a sudden loss of support without a clear recovery.",
+            interpretation: "Possible collapse needs urgent veterinary attention.",
+            alternative: "The camera angle can hide movement. These images cannot establish the cause.",
+            next_step: "Call an emergency veterinarian now. Do not wait to record another clip.",
+        },
+        ("cat" | "bird", "breathing_concern") => Reading {
+            observation: "Breathing appears effortful with the mouth or beak open.",
+            interpretation: "Difficulty breathing can be an emergency.",
+            alternative: "A short clip cannot measure breathing or rule out serious illness.",
+            next_step: "Contact an emergency veterinarian now. Minimize handling and keep the area quiet.",
+        },
+        ("dog" | "cat", "limping") => Reading {
+            observation: "Weight appears uneven across several steps.",
+            interpretation: "Your pet may be avoiding pressure on a limb.",
+            alternative: "Uneven ground or the angle of the camera can change how a step looks.",
+            next_step: "Limit activity and contact a vet today. Seek urgent care if your pet cannot bear weight.",
+        },
+        ("dog", "rolling") => Reading {
+            observation: "The dog appears to roll onto its side or back and rub against the ground.",
+            interpretation: "Dogs sometimes do this during play or when exploring a scent.",
+            alternative: "Itching can look similar. Rolling alone cannot tell us how the dog feels.",
+            next_step: "Check the surface for hazards. If rubbing keeps happening or the skin looks sore, contact a vet.",
+        },
+        ("dog", "sniffing") => Reading {
+            observation: "The nose follows a path close to the ground.",
+            interpretation: "The dog may be exploring a scent.",
+            alternative: "Looking for dropped food can look similar.",
+            next_step: "Allow time to explore while keeping unknown food and chemicals out of reach.",
+        },
+        ("dog", "scratching") => Reading {
+            observation: "A hind foot appears to scratch the skin or ear repeatedly.",
+            interpretation: "This may be a response to irritation.",
+            alternative: "A brief scratch can also be routine grooming.",
+            next_step: "Contact a vet if scratching persists or you notice redness, sores or head shaking.",
+        },
+        ("cat", "kneading") => Reading {
+            observation: "The front paws appear to press down in turn.",
+            interpretation: "Cats often knead a soft surface before settling.",
+            alternative: "A change of footing can resemble kneading.",
+            next_step: "Offer a soft blanket and let your cat decide whether to stay.",
+        },
+        ("cat", "grooming") => Reading {
+            observation: "The cat appears to lick its fur repeatedly.",
+            interpretation: "This may be ordinary coat care.",
+            alternative: "Repeated attention to one area can also accompany discomfort.",
+            next_step: "Ask a vet about a sudden change, missing fur or irritated skin.",
+        },
+        ("cat", "defensive") => Reading {
+            observation: "The cat appears tense with flattened ears and a low or arched body.",
+            interpretation: "The cat may need distance.",
+            alternative: "Discomfort or a sudden noise can also interrupt normal movement.",
+            next_step: "Stop reaching toward the cat and leave an escape route. Seek vet advice for sudden changes.",
+        },
+        ("bird", "preening") => Reading {
+            observation: "The beak appears to move through the feathers in a controlled sequence.",
+            interpretation: "This may be routine feather care.",
+            alternative: "Repeated pulling at one spot can look similar.",
+            next_step: "Ask an avian vet about damaged feathers, bare patches or a sudden change.",
+        },
+        ("bird", "foraging") => Reading {
+            observation: "The bird appears to search and pick at the surface.",
+            interpretation: "This could be foraging or exploration.",
+            alternative: "Picking at an object does not confirm the bird is eating.",
+            next_step: "Check actual food intake. Promptly call an avian vet if appetite drops.",
+        },
+        ("bird", "stretching") => Reading {
+            observation: "A wing and leg extend before the bird returns to balance.",
+            interpretation: "This may be a routine stretch.",
+            alternative: "A wing that stays low or trouble balancing deserves attention.",
+            next_step: "Observe without handling. Contact an avian vet promptly if the bird cannot perch normally.",
+        },
+        ("bird", "fluffed_low") => Reading {
+            observation: "Feathers appear puffed while the bird stays low and inactive.",
+            interpretation: "Birds can hide signs of illness. This combination warrants prompt advice.",
+            alternative: "Resting can look similar. Images cannot establish whether the bird is well.",
+            next_step: "Call an avian vet now. Trouble breathing or inability to perch needs emergency care.",
+        },
         ("dog", "play_bow") => Reading {
             observation: "The front legs appear lowered while the hindquarters stay raised.",
             interpretation: "This can be a play invitation, especially with loose movement.",
@@ -208,6 +286,30 @@ mod tests {
             assert_eq!(valid_frame(&frame), (16..=384).contains(&width));
         }
         assert!(!valid_frame(&STANDARD.encode(b"not a jpeg")));
+    }
+
+    #[test]
+    fn species_guidance_and_safety_take_priority() {
+        assert!(interpret("dog", "rolling").observation.contains("roll"));
+        assert!(interpret("cat", "kneading").observation.contains("paws"));
+        assert!(interpret("bird", "preening").observation.contains("feathers"));
+        for species in ["dog", "cat", "bird"] {
+            assert!(
+                interpret(species, "collapse_concern")
+                    .next_step
+                    .contains("emergency")
+            );
+        }
+        assert!(
+            interpret("bird", "breathing_concern")
+                .next_step
+                .contains("emergency")
+        );
+        assert!(
+            interpret("bird", "rolling")
+                .interpretation
+                .contains("Inconclusive")
+        );
     }
 
     #[test]

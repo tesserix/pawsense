@@ -16,6 +16,8 @@ test('breed choices respect species and support accent-insensitive search', () =
   assert.ok(breedsFor('dog').includes('Golden Retriever'))
   assert.ok(!breedsFor('cat').includes('Golden Retriever'))
   assert.ok(breedsFor('cat').includes('Ragdoll'))
+  assert.ok(breedsFor('bird').includes('Cockatiel'))
+  assert.ok(!breedsFor('bird').includes('Golden Retriever'))
   assert.ok(matchesSearch('Bichon Frisé', 'frise'))
 })
 

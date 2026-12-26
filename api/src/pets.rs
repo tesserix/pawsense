@@ -159,7 +159,7 @@ async fn save(
     Json(p): Json<Profile>,
 ) -> Result<Json<Pet>, StatusCode> {
     if !(1..=80).contains(&p.name.trim().chars().count())
-        || !matches!(p.species.as_str(), "dog" | "cat")
+        || !matches!(p.species.as_str(), "dog" | "cat" | "bird")
         || !valid_origin(p.country.as_deref(), p.region.as_deref())
         || p.breed.as_ref().is_some_and(|b| b.chars().count() > 100)
         || p.favorite.as_ref().is_some_and(|x| x.chars().count() > 160)

@@ -158,7 +158,7 @@ function Profiles({ token, owner, provider, exit }: Session & { exit: () => void
     edit(next.length ? undefined : blank)
   }
 
-  if (selected && video) return <Observation name={selected.name} back={() => observe(false)}
+  if (selected && video) return <Observation name={selected.name} species={selected.species} back={() => observe(false)}
     analyze={token ? body => request('pets/' + selected.id + '/observations', 'POST', body) : undefined} />
   if (selected && community && localCommunity) return <CommunityScreen data={localCommunity}
     owner={provider} pet={selected} back={() => connect(false)} />

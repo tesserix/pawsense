@@ -3,6 +3,8 @@
 !Cargo.toml
 !startup.py
 !observation_agent.py
+!pawsense-v2.json
+!migrations/003_birds.sql
 !migrate.py
 !migrations/001_pets.sql
 !migrations/002_usernames.sql

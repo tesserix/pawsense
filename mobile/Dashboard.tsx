@@ -33,7 +33,8 @@ export default function Dashboard({ pending, username, provider, pets, pet, sele
   const inset = useSafeAreaInsets()
   const name = pet.name
   const theme = colors[pet.color ?? 'rose']
-  const about = [pet.species === 'dog' ? 'Dog' : 'Cat', pet.breed].filter(Boolean).join(' · ')
+  const speciesLabel = (value: string) => value[0].toUpperCase() + value.slice(1)
+  const about = [speciesLabel(pet.species), pet.breed].filter(Boolean).join(' · ')
   const card = <Pressable accessibilityRole="button" accessibilityLabel={'Record ' + name} onPress={record}
     style={[d.card, { backgroundColor: theme }]}>
     <View style={{ flex: 1, gap: 3 }}>
@@ -49,7 +50,7 @@ export default function Dashboard({ pending, username, provider, pets, pet, sele
       <View style={d.line}>
         <View style={{ flex: 1, paddingVertical: 9 }}>
           <Text style={d.text}>{p.name}</Text>
-          <Text style={s.hint}>{[p.species === 'dog' ? 'Dog' : 'Cat', p.breed, p.characteristics].filter(Boolean).join(' · ')}</Text>
+          <Text style={s.hint}>{[speciesLabel(p.species), p.breed, p.characteristics].filter(Boolean).join(' · ')}</Text>
         </View>
         {pet.id === p.id ? <Check size={18} color={c.coral.pressed} /> : <ChevronRight size={15} color={soft} />}
       </View>

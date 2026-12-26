@@ -11,6 +11,7 @@ COPY --from=build /build/target/release/pawsense /usr/local/bin/pawsense
 COPY --from=build /rds.pem /etc/rds.pem
 RUN pip install --no-cache-dir "https://github.com/tesserix/agent-development-kit/releases/download/v0.54.2/tesserix_adk-0.54.2-py3-none-any.whl#sha256=d28d4762cc55334b0aaf2b230adc8c14b5a77d12c14898fb6aa0aebf15f3cd11"
 COPY observation_agent.py /observation_agent.py
+COPY pawsense-v2.json migrations/003_birds.sql /
 COPY startup.py /startup.py
 COPY migrate.py migrations/001_pets.sql migrations/002_usernames.sql /
 USER 10001:10001

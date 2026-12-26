@@ -17,6 +17,7 @@ def install():
             db.execute("GRANT SELECT,INSERT,UPDATE,DELETE ON pets TO pawsense_app")
             db.execute("GRANT SELECT,INSERT,UPDATE ON accounts TO pawsense_app")
         db.execute(open("/002_usernames.sql").read())
+        db.execute(open("/003_birds.sql").read())
     with psycopg.connect(database_url(host, runtime), connect_timeout=10) as db:
         if db.execute("SELECT count(*) FROM pets").fetchone()[0] != 0:
             raise RuntimeError("Isolation failure")
