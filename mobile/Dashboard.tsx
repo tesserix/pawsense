@@ -1,3 +1,4 @@
+import { listenEnabled } from './localSound'
 import { countryName } from './profile'
 import { MapPin, Stethoscope } from 'lucide-react-native'
 import { useState, type ReactNode } from 'react'
@@ -45,7 +46,7 @@ export default function Dashboard({ pending, username, provider, pets, pet, sele
     style={[d.card, { backgroundColor: theme }]}>
     <View style={{ flex: 1, gap: 3 }}>
       <Text style={{ fontFamily: 'Geist-Bold', fontSize: 15, color: ink }}>Record {name}</Text>
-      <Text style={[s.hint, { fontSize: 13 }]}>Capture a 5–30 second sound.</Text>
+      <Text style={[s.hint, { fontSize: 13 }]}>{listenEnabled && pet.species === 'dog' ? 'Listen for barks on this device.' : 'Capture a 5–30 second sound.'}</Text>
     </View>
     <Mic size={19} color={c.coral.pressed} />
   </Pressable>
@@ -86,7 +87,7 @@ export default function Dashboard({ pending, username, provider, pets, pet, sele
         <Text style={d.section}>Account</Text>
         <Row icon={ShieldCheck} label="Privacy" onPress={() => Alert.alert('Privacy',
           (feed ? 'Demo profiles stay in memory until the app reloads. ' : 'Your account stores your username and pet profiles. ') +
-          'Profile photos stay on this device. Body language sends six stills after consent. Vet AI sends your answers and any attached photo. Clinic search uses Google Places and foreground location or a typed area. The microphone test discards the recording.')} />
+          'Profile photos stay on this device. Body language sends six stills after consent. Vet AI sends your answers and any attached photo. Clinic search uses Google Places and foreground location or a typed area. Sound recordings stay on this device and are discarded after use.')} />
         <Row icon={LogOut} label="Sign out" onPress={exit} />
       </> : tab === 'Pets' ? <>
         <Text style={[d.display, { margin: 16 }]}>My pets</Text>

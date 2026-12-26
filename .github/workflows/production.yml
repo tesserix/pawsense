@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       initialize:
-        description: Apply approved schema through 004_care.sql before deployment
+        description: Apply approved schema through 005_paid_usage.sql before deployment
         type: boolean
         default: false
 permissions:

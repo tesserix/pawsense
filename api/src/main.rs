@@ -16,6 +16,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         client: var("COGNITO_CLIENT_ID")?,
         keys: serde_json::from_str::<jsonwebtoken::jwk::JwkSet>(&var("COGNITO_JWKS")?)?.into(),
     };
+    // Reject a rollout missing migration 005 or its runtime grant before serving traffic.
+    let ready: bool = sqlx::query_scalar(
+        "SELECT has_function_privilege('public.reserve_shared_budget(text)', 'EXECUTE')",
+    )
+    .fetch_one(&accounts.pool)
+    .await?;
+    if !ready {
+        return Err("Paid request budget unavailable".into());
+    }
     let api = pawsense::app()
         .merge(routes(accounts))
         .layer(TimeoutLayer::with_status_code(

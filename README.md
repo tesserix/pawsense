@@ -2,7 +2,7 @@
 
 PawSense is a research prototype for dog and cat owners. The local build supports Apple and Google demo accounts, unique username setup, multiple temporary pet profiles and a 5–30 second microphone test. It discards the clip on normal stop. It cannot infer emotion, diagnose illness or translate pet sounds.
 
-[Product review and release plan](docs/validation.md) · [Hosted checks](https://github.com/tesserix/pawsense/actions/workflows/check.yml)
+[Pet communication roadmap and iOS/Android implementation plan](docs/pet-communication.md) · [Product review and release plan](docs/validation.md) · [Listen preview and AWS limits](docs/listen-preview.md) · [Hosted checks](https://github.com/tesserix/pawsense/actions/workflows/check.yml)
 
 ## Accounts
 

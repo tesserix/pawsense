@@ -18,6 +18,7 @@ COPY reference_library.py /reference_library.py
 COPY vet_agent.py clinical_signs.py pawsense-vet-v2.json migrations/004_care.sql /
 COPY pawsense-v2.json migrations/003_birds.sql /
 COPY startup.py /startup.py
+COPY migrations/005_paid_usage.sql /
 COPY migrate.py migrations/001_pets.sql migrations/002_usernames.sql /
 USER 10001:10001
 EXPOSE 8080

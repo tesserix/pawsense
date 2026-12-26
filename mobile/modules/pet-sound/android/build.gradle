@@ -1,0 +1,46 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.petsound'
+version = '0.1.0'
+
+android {
+  namespace 'expo.modules.petsound'
+  if (providers.environmentVariable('EXPO_PUBLIC_LOCAL_LISTEN').orNull == 'true') {
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/petAudio'))
+  }
+}
+
+dependencies {
+  implementation 'com.google.ai.edge.litert:litert:1.4.2'
+}
+
+// Immutable Google Cloud Storage object generation. Fetch at build time only.
+// Check the publisher's size and object ETag before packaging the model.
+def modelFile = layout.buildDirectory.file('generated/petAudio/paw-yamnet.tflite')
+def prepareModel = tasks.register('preparePawSoundModel') {
+  outputs.file(modelFile)
+  doLast {
+    def url = new URI('https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite?generation=1682545011401633').toURL()
+    def connection = url.openConnection()
+    connection.connectTimeout = 15000
+    connection.readTimeout = 30000
+    connection.instanceFollowRedirects = false
+    if (connection.responseCode != 200 || connection.contentLength != 4126810) {
+      throw new GradleException('Unexpected YAMNet model response')
+    }
+    def bytes = connection.inputStream.withCloseable { it.readNBytes(4126811) }
+    def etag = java.security.MessageDigest.getInstance('MD5').digest(bytes).encodeHex().toString()
+    if (bytes.length != 4126810 || etag != 'd02e1b838813107817b755d09d6b56b3') {
+      throw new GradleException('YAMNet object did not match the pinned revision')
+    }
+    def target = modelFile.get().asFile
+    target.parentFile.mkdirs()
+    target.bytes = bytes
+  }
+}
+if (providers.environmentVariable('EXPO_PUBLIC_LOCAL_LISTEN').orNull == 'true') {
+  tasks.named('preBuild').configure { dependsOn(prepareModel) }
+}
