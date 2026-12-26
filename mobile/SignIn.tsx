@@ -51,7 +51,7 @@ function ProviderButton({ provider, enter, pending, setPending }: {
     <Pressable accessibilityRole="button" accessibilityLabel={apple ? 'Continue with Apple' : 'Continue with Google'}
       accessibilityState={{ disabled, busy: pending === provider }} disabled={disabled} onPress={login}
       style={({ pressed }) => ({
-        width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center',
+        width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center',
         backgroundColor: apple ? '#000' : c.canvas, borderWidth: 1, borderColor: apple ? '#000' : '#DADCE0',
         opacity: pressed ? 0.7 : 1,
       })}>
@@ -70,9 +70,9 @@ export default function SignIn({ enter }: { enter: (session: Session) => void })
     <View style={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 16 }}>
       <Image source={require('./assets/welcome-pets.png')} resizeMode="contain" accessible={false}
         style={{ width: portraitWidth, height: portraitWidth / 1.5, marginBottom: 20 }} />
-      <Text accessibilityRole="header" style={[s.display, { textAlign: 'center', fontSize: 30 }]}>PawSense</Text>
+      <Text accessibilityRole="header" style={[s.display, { textAlign: 'center', fontSize: 26 }]}>PawSense</Text>
       <Text style={[s.copy, { textAlign: 'center', maxWidth: 288, marginTop: 8, fontSize: 15, lineHeight: 22 }]}>Create a profile for each pet and spot body language cues in short videos.</Text>
-      <View style={{ flexDirection: 'row', gap: 28, marginTop: 28 }}>
+      <View style={{ flexDirection: 'row', gap: 24, marginTop: 24 }}>
         {(['Google', 'SignInWithApple'] as const).map(provider =>
           <ProviderButton key={provider} {...{ provider, enter, pending, setPending }} />)}
       </View>

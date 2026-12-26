@@ -1,9 +1,9 @@
 import { File, Paths } from 'expo-file-system'
 import { deviceDrafts, draftPhoto, petFormKey, removePhoto } from './deviceDrafts'
 import ProfilePicker from './ProfilePicker'
-import { breedsFor, countryCode, countryName, countryNames, regionsFor } from './profile'
+import { breedsFor, countryCode, countryName, countryNames, regionsFor, pairFields } from './profile'
 import { useState } from 'react'
-import { Alert, Image, Pressable, Text, View } from 'react-native'
+import { Alert, Image, Pressable, Text, useWindowDimensions, View } from 'react-native'
 import { Check, Camera } from 'lucide-react-native'
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg'
 import { Button, Choice, Field, Page, s } from './ui'
@@ -51,6 +51,10 @@ export function PetForm({ owner, initial, first, busy, error, close, save, remov
   owner: string, initial: Pet, first?: string, busy: boolean, error: string, close: () => void,
   save: (p: Pet) => void, remove: () => void
 }) {
+  const { width, fontScale } = useWindowDimensions()
+  const paired = pairFields(width, fontScale)
+  const pair = { flexDirection: paired ? 'row' as const : 'column' as const, gap: 12 }
+  const column = paired ? { flex: 1 } : undefined
   const drafts = deviceDrafts(owner)
   const form = petFormKey(initial.id)
   const [restored] = useState(() => drafts.read<{ pet: Pet, date: string, hasPhoto: boolean }>(form))
@@ -126,52 +130,60 @@ export function PetForm({ owner, initial, first, busy, error, close, save, remov
       <Text style={[stored ? s.hint : s.error, { flex: 1 }]}>{stored ? 'Draft saved on this device' : 'Couldn’t save draft. Keep this form open.'}</Text>
       <Button label="Discard draft" variant="ghost" onPress={discard} disabled={busy} />
     </View>}
-    {first && <Text style={s.copy}>Hi {first}, let’s meet your first pet.</Text>}
-    <View style={{ alignItems: 'center', gap: 6 }}>
-      <Portrait pet={pet} size={88} />
-      <Pressable accessibilityRole="button" onPress={photo} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Camera size={16} color={c.coral.pressed} /><Text style={[s.label, { color: c.coral.pressed }]}>{pet.photo ? 'Change photo' : 'Add photo'}</Text>
+    <View style={{ flexDirection: width < 350 ? 'column' : 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={pet.photo ? 'Change photo' : 'Add photo'} onPress={photo}>
+        <Portrait pet={pet} size={62} />
+        <View style={{ position: 'absolute', bottom: 0, right: -2, borderRadius: 13, backgroundColor: c.charcoal.DEFAULT, padding: 5, borderWidth: 2, borderColor: c.canvas }}>
+          <Camera size={13} color={c.canvas} />
+        </View>
       </Pressable>
-      {pet.photo && <Button variant="ghost" label="Use illustration" onPress={() => patch({ photo: undefined })} />}
-      <Text style={s.hint}>Photos stay on this device.</Text>
-      <View style={{ flexDirection: 'row' }} accessibilityRole="radiogroup">
+      <View style={{ alignItems: 'center' }}>
+        <Text style={s.hint}>Profile color</Text>
+        <View style={{ flexDirection: 'row' }} accessibilityRole="radiogroup">
         {(Object.keys(colors) as (keyof typeof colors)[]).map(color =>
           <Pressable key={color} accessibilityRole="radio" accessibilityLabel={color} accessibilityState={{ checked: pet.color === color }}
             style={s.back} onPress={() => patch({ color })}>
-            <View style={{ backgroundColor: colors[color], borderRadius: 15, height: 30, width: 30, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ backgroundColor: colors[color], borderRadius: 12, height: 24, width: 24, alignItems: 'center', justifyContent: 'center' }}>
               {pet.color === color && <Check size={16} color={c.charcoal.DEFAULT} />}
             </View>
           </Pressable>)}
+        </View>
       </View>
     </View>
+    {!!pet.photo && <Button variant="ghost" label="Use illustration" onPress={() => patch({ photo: undefined })} />}
     <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 12 }}>
       {['dog','cat'].map(species => <View key={species} style={{ flex: 1 }}>
         <Choice name={species === 'dog' ? 'Dog' : 'Cat'} active={pet.species === species} choose={() => { if (species !== pet.species) patch({ species, breed: undefined }) }} />
       </View>)}
     </View>
-    <Field label="Pet name" placeholder="Enter your pet’s name" value={pet.name} change={name => patch({ name })} />
+    <View style={pair}>
+      <View style={column}><Field label="Pet name" placeholder="Name" value={pet.name} change={name => patch({ name })} /></View>
+      <View style={column}><Field label="Birthday" placeholder="DD/MM/YYYY" value={date} change={value => patch({}, value)} limit={10} /></View>
+    </View>
     <ProfilePicker label="Breed" value={pet.breed} options={breedsFor(pet.species)} custom select={breed => patch({ breed })} />
-    <ProfilePicker label="Country of origin" value={countryName(pet.country)} options={countryNames}
-      select={name => {
-        const country = countryCode(name)
-        if (pet.country !== country) patch({ country, region: undefined })
-      }} />
-    {!!regionsFor(pet.country).length && <ProfilePicker label="State or region" value={pet.region}
-      options={regionsFor(pet.country)} select={region => patch({ region })} />}
-    <Field label="Birthday (optional)" placeholder="DD/MM/YYYY" value={date} change={value => patch({}, value)} limit={10} />
+    <View style={pair}>
+      <View style={column}><ProfilePicker label="Country of origin" value={countryName(pet.country)} options={countryNames}
+        select={name => {
+          const country = countryCode(name)
+          if (pet.country !== country) patch({ country, region: undefined })
+        }} /></View>
+      {!!regionsFor(pet.country).length && <View style={column}><ProfilePicker label="State or region" value={pet.region}
+        options={regionsFor(pet.country)} select={region => patch({ region })} /></View>}
+    </View>
     <Text style={s.label}>What’s {pet.name.trim() || 'your pet'} like?</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {['Playful','Gentle','Curious','Shy','Chatty','Cuddly'].map(trait => {
         const on = traits.includes(trait)
         return <Pressable key={trait} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
-          style={[s.row, { minHeight: 44, paddingVertical: 8 }, on && s.selected]}
+          style={[s.row, { minWidth: paired ? '30%' : undefined, flexGrow: 1, justifyContent: 'center', paddingHorizontal: 8 }, on && s.selected]}
           onPress={() => patch({ characteristics: (on ? traits.filter(t => t !== trait) : [...traits, trait]).join(', ') })}>
           <Text style={s.label}>{trait}</Text>
         </Pressable>
       })}
     </View>
-    <Field label="Favorite things (optional)" placeholder="A well-loved toy, sunny naps…" value={pet.favorite ?? ''} change={favorite => patch({ favorite })} limit={160} />
+    <Field label="Favorite things" placeholder="A well-loved toy, sunny naps…" value={pet.favorite ?? ''} change={favorite => patch({ favorite })} limit={160} />
     {!!(warning || error) && <Text accessibilityRole="alert" style={s.error}>{warning || error}</Text>}
+    <Text style={s.hint}>Only a pet name is required. Photos stay on this device.</Text>
     <Button label={pet.id ? 'Save changes' : 'Save pet'} loading={busy} disabled={!pet.name.trim()} onPress={submit} />
     {!!pet.id && <Button label="Delete pet" variant="delete" disabled={busy} onPress={remove} />}
     {dirty && <Button label="Save draft and exit" variant="secondary" onPress={close} disabled={busy || !stored} />}

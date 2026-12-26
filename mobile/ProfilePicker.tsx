@@ -16,12 +16,12 @@ export default function ProfilePicker({ label, value, options, select, custom = 
     select(item)
     setOpen(false)
   }
-  return <View style={{ gap: 6 }}>
-    <Text style={s.label}>{label} (optional)</Text>
+  return <View style={{ gap: 4 }}>
+    <Text style={s.label}>{label}</Text>
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: value ?? 'Not selected' }}
       onPress={() => { search(''); setOpen(true) }}
-      style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, backgroundColor: c.surface.soft, borderRadius: 8, paddingHorizontal: 16 }}>
-      <Text style={[s.copy, { flex: 1 }, !!value && { color: c.charcoal.DEFAULT }]}>{value || 'Choose ' + label.toLowerCase()}</Text>
+      style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, backgroundColor: c.surface.soft, borderRadius: 8, paddingHorizontal: 12 }}>
+      <Text style={[s.copy, { flex: 1 }, !!value && { color: c.charcoal.DEFAULT }]}>{value || 'Select'}</Text>
       <ChevronDown size={16} color={c.charcoal.soft} />
     </Pressable>
     <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
@@ -51,7 +51,7 @@ export default function ProfilePicker({ label, value, options, select, custom = 
           </>}
           ListEmptyComponent={custom ? undefined : <Text style={[s.hint, { marginTop: 20 }]}>No matches. Try another spelling.</Text>}
           renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: item === value }}
-            onPress={() => choose(item)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingVertical: 10, borderBottomWidth: 0.5, borderColor: c.hairline }}>
+            onPress={() => choose(item)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingVertical: 10, borderBottomWidth: 0.5, borderColor: c.hairline }}>
             <Text style={[s.copy, { flex: 1, color: c.charcoal.DEFAULT }]}>{item}</Text>
             {item === value && <Check size={18} color={c.coral.pressed} />}
           </Pressable>} />

@@ -51,3 +51,7 @@ function suggestions(names: string) {
 const dogBreeds = suggestions(dogs)
 const catBreeds = suggestions(cats)
 export const breedsFor = (species: string) => species === 'cat' ? catBreeds : dogBreeds
+
+export function pairFields(width: number, fontScale: number) {
+  return (width - 44) / 2 >= 154 * Math.max(1, fontScale)
+}

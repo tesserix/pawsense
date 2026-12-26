@@ -23,3 +23,10 @@ test('only regions in the selected country are offered', () => {
   assert.ok(regionsFor('US').includes('California'))
   assert.deepEqual(regionsFor(undefined), [])
 })
+
+import { pairFields } from './profile.ts'
+test('pair fields only when both labels fit comfortably', () => {
+  assert.equal(pairFields(402, 1), true)
+  assert.equal(pairFields(320, 1), false)
+  assert.equal(pairFields(402, 1.35), false)
+})
