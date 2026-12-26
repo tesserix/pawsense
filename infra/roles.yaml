@@ -76,7 +76,7 @@ Resources:
             Version: '2012-10-17'
             Statement:
               - Effect: Allow
-                Action: [ec2:DescribeSubnets, ec2:DescribeSecurityGroups, ec2:DescribeSecurityGroupRules, elasticloadbalancing:DescribeTargetGroups, elasticloadbalancing:DescribeTags, ecr:GetAuthorizationToken, ecs:DescribeTaskDefinition]
+                Action: [ec2:DescribeSubnets, ec2:DescribeSecurityGroups, ec2:DescribeSecurityGroupRules, elasticloadbalancing:DescribeTargetGroups, elasticloadbalancing:DescribeTargetGroupAttributes, elasticloadbalancing:DescribeTags, ecr:GetAuthorizationToken, ecs:DescribeTaskDefinition]
                 Resource: '*'
                 Condition:
                   StringEquals: {'aws:RequestedRegion': ap-south-1}
