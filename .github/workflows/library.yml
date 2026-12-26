@@ -1,0 +1,63 @@
+name: Veterinary reference library
+on:
+  workflow_dispatch:
+  push:
+    paths: ['infra/library/**', 'api/references/**', '.github/workflows/library.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        with:
+          terraform_version: 1.14.4
+          terraform_wrapper: false
+      - run: |
+          terraform -chdir=infra/library fmt -check -recursive -diff
+          terraform -chdir=infra/library init -backend=false
+          terraform -chdir=infra/library validate
+          python3 api/tests/reference_check.py
+  publish:
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: pawsense-production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        with:
+          terraform_version: 1.14.4
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          aws-region: ap-south-1
+          role-to-assume: arn:aws:iam::838547582458:role/pawsense-production-deploy
+          allowed-account-ids: '838547582458'
+      - name: Apply a non-destructive plan and verify published content
+        run: |
+          set -euo pipefail
+          test "$(aws sts get-caller-identity --query Account --output text)" = 838547582458
+          terraform -chdir=infra/library init -input=false
+          terraform -chdir=infra/library plan -input=false -out=plan
+          terraform -chdir=infra/library show -json plan | jq -e 'all(.resource_changes[]; (.change.actions | index("delete")) == null)'
+          terraform -chdir=infra/library apply -input=false plan
+          bucket=$(terraform -chdir=infra/library output -raw bucket)
+          test "$bucket" = pawsense-production-vet-838547582458-ap-south-1
+          file=api/references/library.json
+          digest=$(sha256sum "$file" | cut -d' ' -f1)
+          key=references/$digest/library.json
+          if ! aws s3api head-object --bucket "$bucket" --key "$key" >/dev/null 2>&1; then
+            aws s3api put-object --bucket "$bucket" --key "$key" --body "$file" --if-none-match '*' --content-type application/json --server-side-encryption AES256
+          fi
+          aws s3api get-object --bucket "$bucket" --key "$key" "$RUNNER_TEMP/library.json" >/dev/null
+          cmp "$file" "$RUNNER_TEMP/library.json"

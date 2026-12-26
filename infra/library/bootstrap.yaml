@@ -1,0 +1,42 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Bounded Terraform access for the PawSense veterinary library
+Resources:
+  Library:
+    Type: AWS::IAM::Policy
+    Properties:
+      Roles: [pawsense-production-deploy]
+      PolicyName: PawSenseReferencePublisher
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: s3:ListBucket
+            Resource: arn:aws:s3:::sst-state-atsmomkcmkhe
+            Condition:
+              StringLike:
+                s3:prefix: ['terraform/pawsense/library/*']
+          - Effect: Allow
+            Action: [s3:GetObject, s3:PutObject]
+            Resource: arn:aws:s3:::sst-state-atsmomkcmkhe/terraform/pawsense/library/*
+          - Effect: Allow
+            Action: s3:DeleteObject
+            Resource: arn:aws:s3:::sst-state-atsmomkcmkhe/terraform/pawsense/library/library.tfstate.tflock
+          - Effect: Allow
+            Action:
+              - s3:CreateBucket
+              - s3:ListBucket
+              - s3:GetBucket*
+              - s3:GetEncryptionConfiguration
+              - s3:GetAccelerateConfiguration
+              - s3:GetLifecycleConfiguration
+              - s3:GetReplicationConfiguration
+              - s3:GetObjectLockConfiguration
+              - s3:PutBucketPolicy
+              - s3:PutBucketPublicAccessBlock
+              - s3:PutBucketVersioning
+              - s3:PutBucketTagging
+              - s3:PutEncryptionConfiguration
+            Resource: !Sub 'arn:aws:s3:::pawsense-production-vet-${AWS::AccountId}-${AWS::Region}'
+          - Effect: Allow
+            Action: [s3:GetObject, s3:GetObjectTagging, s3:PutObject, s3:PutObjectTagging, s3:GetObjectVersion, s3:GetObjectVersionTagging]
+            Resource: !Sub 'arn:aws:s3:::pawsense-production-vet-${AWS::AccountId}-${AWS::Region}/references/*'

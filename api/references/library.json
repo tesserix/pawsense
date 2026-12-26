@@ -1,0 +1,259 @@
+{
+  "version": 1,
+  "reviewed": "2026-12-26",
+  "entries": [
+    {
+      "species": [
+        "dog",
+        "cat"
+      ],
+      "topics": [
+        "skin"
+      ],
+      "question": "skin",
+      "source": "Miller et al. · AAHA allergic skin guidelines, 2023",
+      "url": "https://doi.org/10.5326/jaaha-ms-7396",
+      "note": "Similar itching patterns can have different causes. Note where it began, whether other pets itch and any recent parasite control. A skin or ear examination can guide the next step."
+    },
+    {
+      "species": [
+        "dog",
+        "cat"
+      ],
+      "topics": [
+        "mobility",
+        "injury"
+      ],
+      "question": "movement",
+      "source": "Gruen et al. · AAHA pain management guidelines, 2022",
+      "url": "https://doi.org/10.5326/jaaha-ms-7292",
+      "note": "Changes in ordinary activities help a vet assess pain. Record changes in walking, stairs or jumping without asking your pet to repeat a painful movement."
+    },
+    {
+      "species": [
+        "cat"
+      ],
+      "topics": [
+        "behaviour",
+        "mobility"
+      ],
+      "question": "context",
+      "source": "Steagall et al. · ISFM acute pain guidelines, 2022",
+      "url": "https://doi.org/10.1177/1098612x211066268",
+      "note": "Cats may show subtle changes in posture, facial expression or interaction. Describe changes from normal to your vet. One photo cannot establish pain severity."
+    },
+    {
+      "species": [
+        "cat"
+      ],
+      "topics": [
+        "urinary"
+      ],
+      "question": "urine",
+      "source": "Taylor et al. · iCatCare urinary guidelines, 2025",
+      "url": "https://doi.org/10.1177/1098612x241309176",
+      "note": "Frequent attempts, blood or discomfort can have several causes. Straining with little or no urine is an emergency. Call immediately and report the last normal urine output."
+    },
+    {
+      "species": [
+        "cat"
+      ],
+      "topics": [
+        "urinary"
+      ],
+      "question": "urine",
+      "source": "Cornell Feline Health Center · Lower urinary tract disease",
+      "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feline-lower-urinary-tract-disease",
+      "note": "Report changes in litter box visits and urine volume. If there is any doubt about passing urine, call an emergency veterinarian immediately."
+    },
+    {
+      "species": [
+        "dog",
+        "cat"
+      ],
+      "topics": [
+        "eye"
+      ],
+      "question": "onset",
+      "source": "Ledbetter · Veterinary ocular surface review, 2024",
+      "url": "https://doi.org/10.2460/javma.24.05.0333",
+      "note": "Surface injury and infection can look similar. A photograph cannot replace an eye examination. Mention when squinting, cloudiness or discharge started."
+    },
+    {
+      "species": [
+        "dog",
+        "cat"
+      ],
+      "topics": [
+        "appetite",
+        "digestive"
+      ],
+      "question": "intake",
+      "source": "Cline et al. · AAHA nutrition guidelines, 2021",
+      "url": "https://doi.org/10.5326/jaaha-ms-7232",
+      "note": "List the normal diet, recent food changes, treats and supplements. Include how much was actually eaten and any recent change in weight."
+    },
+    {
+      "species": [
+        "dog",
+        "cat"
+      ],
+      "topics": [
+        "appetite"
+      ],
+      "question": "intake",
+      "source": "WSAVA · Global nutrition guidelines",
+      "url": "https://wsava.org/global-guidelines/global-nutrition-guidelines/",
+      "note": "Bring a feeding history and any recent weight measurements to the appointment. Do not assume the diet is the cause of a sudden appetite change."
+    },
+    {
+      "species": [
+        "bird"
+      ],
+      "topics": [
+        "feathers",
+        "behaviour"
+      ],
+      "question": "bird",
+      "source": "van Zeeland et al. · Parrot feather scoring study",
+      "url": "https://doi.org/10.1016/j.tvjl.2012.08.020",
+      "note": "In parrots, consistent photos can help document changes in feather coverage over time. Do not restrain a bird to take a photo. An avian vet should assess the cause."
+    },
+    {
+      "species": [
+        "bird"
+      ],
+      "topics": [
+        "skin",
+        "feathers",
+        "digestive",
+        "breathing",
+        "urinary",
+        "mobility",
+        "eye",
+        "injury",
+        "appetite",
+        "behaviour",
+        "medication",
+        "other"
+      ],
+      "question": "bird",
+      "source": "VCA Animal Hospitals · Recognizing illness in birds",
+      "url": "https://vcahospitals.com/know-your-pet/recognizing-the-signs-of-illness-in-pet-birds",
+      "note": "Birds may conceal illness. Changes in droppings, appetite, posture or perching need prompt avian advice. Breathing effort or inability to perch warrants emergency care."
+    },
+    {
+      "species": [
+        "dog"
+      ],
+      "topics": [
+        "behaviour"
+      ],
+      "question": "context",
+      "source": "RSPCA · Understanding dog body language",
+      "url": "https://www.rspca.org.uk/adviceandwelfare/pets/dogs/behaviour/understanding",
+      "note": "Consider the whole posture and surroundings. Give a tense dog space and tell the vet if changes began suddenly or follow touching a particular area."
+    },
+    {
+      "species": [
+        "cat"
+      ],
+      "topics": [
+        "behaviour"
+      ],
+      "question": "context",
+      "source": "RSPCA · Understanding cat behaviour",
+      "url": "https://www.rspca.org.uk/adviceandwelfare/pets/cats/behaviour/understanding",
+      "note": "Changes in hiding, grooming or social interaction may reflect discomfort or stress. Record the context and avoid forcing interaction."
+    },
+    {
+      "species": [
+        "dog",
+        "cat"
+      ],
+      "topics": [
+        "medication"
+      ],
+      "question": "medicines",
+      "source": "FDA · Pain relievers for pets",
+      "url": "https://www.fda.gov/animal-veterinary/animal-health-literacy/get-facts-about-pain-relievers-pets",
+      "note": "Human pain medicines and leftover veterinary prescriptions can seriously harm pets. Never give a dose without the treating vet’s approval. If already swallowed unexpectedly, call emergency care now.",
+      "medicines": {
+        "human_exposure": [
+          "ibuprofen",
+          "naproxen",
+          "acetaminophen",
+          "paracetamol",
+          "aspirin"
+        ],
+        "prescription_review": [
+          "carprofen",
+          "deracoxib",
+          "firocoxib",
+          "meloxicam",
+          "robenacoxib"
+        ]
+      }
+    },
+    {
+      "species": [
+        "dog",
+        "cat"
+      ],
+      "topics": [
+        "medication"
+      ],
+      "question": "medicines",
+      "source": "Frey et al. · AAFP/AAHA antimicrobial stewardship, 2022",
+      "url": "https://doi.org/10.5326/1547-3317-58.4.1",
+      "note": "Antibiotics require veterinary assessment. Do not reuse leftovers, share a prescription or change the treatment course yourself. Bring the original label to your vet."
+    },
+    {
+      "species": [
+        "dog"
+      ],
+      "topics": [
+        "breathing",
+        "urinary",
+        "injury",
+        "digestive",
+        "other"
+      ],
+      "question": "severity",
+      "source": "VCA Animal Hospitals · Dog emergencies",
+      "url": "https://vcahospitals.com/know-your-pet/emergencies-in-dogs",
+      "note": "Tell the clinic about changes in breathing, gum colour and alertness. Retching without bringing anything up, especially with a swollen abdomen, needs immediate emergency care."
+    },
+    {
+      "species": [
+        "cat"
+      ],
+      "topics": [
+        "breathing",
+        "injury",
+        "digestive",
+        "other"
+      ],
+      "question": "severity",
+      "source": "VCA Animal Hospitals · Cat emergencies",
+      "url": "https://vcahospitals.com/know-your-pet/emergencies-in-cats",
+      "note": "Open-mouth breathing, collapse or inability to urinate require immediate care. Keep handling to a minimum and call the emergency clinic."
+    },
+    {
+      "species": [
+        "dog",
+        "cat",
+        "bird"
+      ],
+      "topics": [
+        "toxin",
+        "injury",
+        "other"
+      ],
+      "question": "exposure",
+      "source": "AVMA · First aid for pet owners",
+      "url": "https://www.avma.org/resources-tools/pet-owners/emergencycare/first-aid-tips-pet-owners",
+      "note": "For possible poisoning, collapse or breathing trouble, call an emergency vet now. Have the product packaging and approximate time ready if safe. Do not induce vomiting unless a veterinarian directs you."
+    }
+  ]
+}
