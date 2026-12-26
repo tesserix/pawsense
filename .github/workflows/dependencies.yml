@@ -20,10 +20,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: npm audit --audit-level=high
-      - name: Show candidate compatible fixes on the ephemeral runner
-        if: failure()
+      - name: Confirm dependency overrides resolve reproducibly
         run: |
-          npm audit fix --package-lock-only --ignore-scripts || true
-          git diff --stat
-          git diff -- package-lock.json | head -300
+          npm install --package-lock-only --ignore-scripts --no-audit
+          git diff --exit-code -- package-lock.json
+      - run: npm audit --audit-level=high
+        if: always()
