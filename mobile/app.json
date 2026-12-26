@@ -7,6 +7,9 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "ios": {
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Find veterinary clinics near you. PawSense sends your location to Google Places for this search."
+      },
       "bundleIdentifier": "com.tesserix.pawsense",
       "buildNumber": "1"
     },

@@ -40,7 +40,8 @@ async function sample() {
   } finally { player.release() }
 }
 
-export default function Observation({ name, species, back, analyze }: {
+export default function Observation({ name, species, back, analyze, findVet }: {
+  findVet?: () => void
   species: string
   name: string, back: () => void, analyze?: (body: Clip & { consent: true, processing: 'india-v1' }) => Promise<Result>
 }) {
@@ -100,5 +101,6 @@ export default function Observation({ name, species, back, analyze }: {
     {!busy && <Button variant={clip || result ? 'secondary' : 'primary'} label={clip || result ? 'Choose another clip' : 'Choose video'}
       onPress={() => run(false)} />}
     {clip && !busy && <Button label="Discard frames" variant="ghost" onPress={() => { choose(undefined); fail('') }} />}
+    {findVet && <Button label="Vets near me" variant="secondary" onPress={findVet} />}
   </Page>
 }

@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react'
 import { Alert, Text, View } from 'react-native'
 import { blank, PetForm, type Pet } from '../Pet'
 import Dashboard from '../Dashboard'
+import Vets from '../Vets'
+import VetChat from '../VetChat'
 import Feed from '../Feed'
 import Observation from '../Observation'
 import CommunityScreen from '../CommunityScreen'
@@ -66,6 +68,7 @@ function Profiles({ token, owner, provider, exit }: Session & { exit: () => void
   const [selected, select] = useState<Pet | undefined>(demo?.pets[0])
   const [draft, edit] = useState<Pet | undefined>(demo && !demo.pets.length ? blank : undefined)
   const [video, observe] = useState(false)
+  const [care, setCare] = useState<'vets'|'chat'>()
   const [community, connect] = useState(false)
   const [recording, record] = useState(false)
   const [busy, wait] = useState(!!token)
@@ -75,7 +78,7 @@ function Profiles({ token, owner, provider, exit }: Session & { exit: () => void
     if (!token || !api) throw Error()
     const send = (token: string) => fetch(api + '/v1/' + path, {
       method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: data ? JSON.stringify(data) : undefined, signal: AbortSignal.timeout(path.endsWith('/observations') ? 28000 : 12000),
+      body: data ? JSON.stringify(data) : undefined, signal: AbortSignal.timeout(/\/(observations|vet-chat)$/.test(path) ? 28000 : 12000),
     })
     let response: Response
     try {
@@ -88,6 +91,7 @@ function Profiles({ token, owner, provider, exit }: Session & { exit: () => void
     if (response.status === 401) exit()
     if (path === 'account' && method === 'PUT' && response.status === 403) return null
     if (path === 'account' && response.status === 409) throw Error(taken)
+    if (response.status === 429) throw Error('limit')
     if (!response.ok) throw Error()
     return response.status === 204 ? null : response.json()
   }
@@ -158,7 +162,11 @@ function Profiles({ token, owner, provider, exit }: Session & { exit: () => void
     edit(next.length ? undefined : blank)
   }
 
+  const post = (path: string, body: unknown) => request(path, 'POST', body)
+  if (care === 'vets') return <Vets post={post} back={() => setCare(undefined)} />
+  if (care === 'chat' && selected) return <VetChat key={selected.id} post={post} pet={selected} back={() => setCare(undefined)} />
   if (selected && video) return <Observation name={selected.name} species={selected.species} back={() => observe(false)}
+    findVet={token ? () => setCare('vets') : undefined}
     analyze={token ? body => request('pets/' + selected.id + '/observations', 'POST', body) : undefined} />
   if (selected && community && localCommunity) return <CommunityScreen data={localCommunity}
     owner={provider} pet={selected} back={() => connect(false)} />
@@ -191,6 +199,7 @@ function Profiles({ token, owner, provider, exit }: Session & { exit: () => void
     edit: !!drafts.read(petFormKey(selected.id)),
   }
   return <Dashboard pending={pending} {...{ username, provider, pets, select, exit }} pet={selected}
+    care={token ? setCare : undefined}
     observe={() => observe(true)}
     feed={localCommunity && <Feed key={selected.id} data={localCommunity} owner={provider} pet={selected}
       pets={pets} select={select} community={() => connect(true)} />}

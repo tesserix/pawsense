@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Check, ChevronLeft } from 'lucide-react-native'
@@ -24,7 +24,8 @@ export const s = StyleSheet.create({
   radio: { width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: c.hairline, alignItems: 'center', justifyContent: 'center' },
 })
 
-export function Page({ title, back, children }: { title?: string, back?: () => void, children: ReactNode }) {
+export function Page({ title, back, children, follow }: { title?: string, back?: () => void, children: ReactNode, follow?: boolean }) {
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   return <SafeAreaView style={s.page}>
     {title && <View style={s.header}>
       {back ? <Pressable accessibilityRole="button" accessibilityLabel="Back" style={s.back} onPress={back}>
@@ -34,7 +35,8 @@ export function Page({ title, back, children }: { title?: string, back?: () => v
       <View style={s.back} />
     </View>}
     <KeyboardAvoidingView style={s.page} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.body}>{children}</ScrollView>
+      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={s.body}
+        onContentSizeChange={follow ? () => scroll.current?.scrollToEnd({ animated: true }) : undefined}>{children}</ScrollView>
     </KeyboardAvoidingView>
   </SafeAreaView>
 }
