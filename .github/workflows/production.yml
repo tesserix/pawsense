@@ -1,0 +1,69 @@
+name: Release PawSense API
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: pawsense-production
+jobs:
+  verified:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require successful Verify workflow on this revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?branch=main&head_sha=$GITHUB_SHA&status=success&event=push" --jq '.total_count' | grep -Eq '^[1-9][0-9]*$'
+  deploy:
+    needs: verified
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      AWS_REGION: ap-south-1
+      PRODUCTION_ACCOUNT: ${{ vars.PRODUCTION_ACCOUNT }}
+      APP_SUBNETS: ${{ vars.APP_SUBNETS }}
+      VPC_ID: ${{ vars.VPC_ID }}
+      API_GROUP: ${{ vars.API_GROUP }}
+      BAO_ADDR: ${{ vars.BAO_ADDR }}
+      CLIENT_ID: ${{ vars.CLIENT_ID }}
+      POOL_ID: ${{ vars.POOL_ID }}
+      TOKEN_URL: ${{ vars.TOKEN_URL }}
+      API_ORIGIN: ${{ vars.API_ORIGIN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: docker build -t pawsense-release api
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-region: ap-south-1
+          allowed-account-ids: ${{ vars.PRODUCTION_ACCOUNT }}
+          role-to-assume: arn:aws:iam::${{ vars.PRODUCTION_ACCOUNT }}:role/pawsense-production-deploy
+          role-session-name: pawsense-${{ github.run_id }}
+          mask-aws-account-id: true
+      - name: Publish and deploy an immutable image
+        working-directory: infra/sst
+        run: |
+          set -euo pipefail
+          test "$(aws sts get-caller-identity --query Account --output text)" = "$PRODUCTION_ACCOUNT"
+          [[ "$API_ORIGIN" =~ ^https://[a-z0-9.-]+$ ]]
+          registry="$PRODUCTION_ACCOUNT.dkr.ecr.$AWS_REGION.amazonaws.com"
+          repo=pawsense-production/api
+          tag="$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          docker tag pawsense-release "$registry/$repo:$tag"
+          docker push "$registry/$repo:$tag"
+          IMAGE_DIGEST=$(aws ecr describe-images --repository-name "$repo" --image-ids imageTag="$tag" --query 'imageDetails[0].imageDigest' --output text)
+          export IMAGE_DIGEST
+          npx --yes sst@4.17.2 deploy --stage production
+          test "$(curl --max-time 10 -sS -o /dev/null -w '%{http_code}' "$API_ORIGIN/health")" = 204
+          test "$(curl --max-time 10 -sS -o /dev/null -w '%{http_code}' "$API_ORIGIN/v1/pets")" = 401

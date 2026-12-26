@@ -85,3 +85,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: pipx run cfn-lint infra/data.yaml -r ap-south-1
+  delivery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node --test infra/sst/*.test.mjs
+      - run: npx --yes esbuild@0.25.12 infra/sst/sst.config.ts --bundle --platform=node --outfile=/tmp/stack.js
+      - run: docker build -t pawsense-check api
+      - run: docker run --rm --network none --read-only --entrypoint python -e PYTHONPATH=/ -v "$PWD/api/tests:/tests:ro" pawsense-check -B /tests/startup_check.py
