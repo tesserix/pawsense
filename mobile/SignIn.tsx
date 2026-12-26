@@ -68,10 +68,10 @@ export default function SignIn({ enter }: { enter: (session: Session) => void })
   return <Page>
     <View style={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 16 }}>
       <Image source={require('./assets/welcome-pets.png')} resizeMode="contain" accessible={false}
-        style={{ width: portraitWidth, height: portraitWidth / 1.5, marginBottom: 28 }} />
-      <Text accessibilityRole="header" style={[s.display, { textAlign: 'center', fontSize: 28 }]}>Welcome to PawSense</Text>
-      <Text style={[s.copy, { textAlign: 'center', maxWidth: 260, marginTop: 8 }]}>Sign in to create and manage your pets’ profiles.</Text>
-      <View style={{ flexDirection: 'row', gap: 32, marginTop: 32 }}>
+        style={{ width: portraitWidth, height: portraitWidth / 1.5, marginBottom: 20 }} />
+      <Text accessibilityRole="header" style={[s.display, { textAlign: 'center', fontSize: 30 }]}>PawSense</Text>
+      <Text style={[s.copy, { textAlign: 'center', maxWidth: 288, marginTop: 8, fontSize: 15, lineHeight: 22 }]}>Create a profile for each pet and spot body language cues in short videos.</Text>
+      <View style={{ flexDirection: 'row', gap: 28, marginTop: 28 }}>
         {(['Google', 'SignInWithApple'] as const).map(provider =>
           <ProviderButton key={provider} {...{ provider, enter, pending, setPending }} />)}
       </View>
