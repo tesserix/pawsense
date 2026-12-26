@@ -105,11 +105,22 @@ async fn observe(
     .map_err(|_| UNAVAILABLE)?
     .ok_or(INVALID)?;
     let body = gateway(&species, frames).await.map_err(|_| UNAVAILABLE)?;
-    let cue = body["choices"][0]["message"]["content"]
+    Ok(Json(read_response(&species, &body)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Cue {
+    cue: String,
+}
+
+fn read_response(species: &str, body: &Value) -> Reading {
+    let choice = &body["choices"][0];
+    let cue = choice["message"]["content"]
         .as_str()
-        .and_then(|text| serde_json::from_str::<Value>(text).ok());
-    let label = cue.as_ref().and_then(|v| v["cue"].as_str()).unwrap_or("");
-    Ok(Json(interpret(&species, label)))
+        .filter(|_| choice["finish_reason"] == "stop" && choice["message"]["refusal"].is_null())
+        .and_then(|text| serde_json::from_str::<Cue>(text).ok());
+    interpret(species, cue.as_ref().map_or("", |v| v.cue.as_str()))
 }
 
 async fn gateway(species: &str, frames: Vec<String>) -> Result<Value, Box<dyn std::error::Error>> {
@@ -168,11 +179,43 @@ mod tests {
     use super::*;
 
     #[test]
+    fn accept_only_bounded_decodable_jpegs() {
+        for width in [15, 16, 384, 385] {
+            let image = image::DynamicImage::new_rgb8(width, 64);
+            let mut bytes = Cursor::new(Vec::new());
+            image.write_to(&mut bytes, ImageFormat::Jpeg).unwrap();
+            let frame = STANDARD.encode(bytes.into_inner());
+            assert_eq!(valid_frame(&frame), (16..=384).contains(&width));
+        }
+        assert!(!valid_frame(&STANDARD.encode(b"not a jpeg")));
+    }
+
+    #[test]
+    fn only_accept_a_complete_single_cue() {
+        let response = |text: &str| {
+            let body = json!({"choices":[{"message":{"content":text},"finish_reason":"stop"}]});
+            read_response("dog", &body).interpretation
+        };
+        assert!(response(r#"{"cue":"play_bow"}"#).contains("invitation"));
+        for text in ["invalid", "{}", r#"{"cue":"play_bow","diagnosis":"x"}"#] {
+            assert!(response(text).contains("Inconclusive"));
+        }
+    }
+
+    #[test]
     fn unsafe_or_wrong_species_cues_abstain() {
         for cue in ["play_bow", "unknown", "diagnose", ""] {
-            assert!(interpret("cat", cue).interpretation.contains("Inconclusive"));
+            assert!(
+                interpret("cat", cue)
+                    .interpretation
+                    .contains("Inconclusive")
+            );
         }
         assert!(interpret("dog", "play_bow").alternative.contains("stretch"));
-        assert!(interpret("cat", "upright_tail").alternative.contains("food"));
+        assert!(
+            interpret("cat", "upright_tail")
+                .alternative
+                .contains("food")
+        );
     }
 }

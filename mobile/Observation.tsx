@@ -70,8 +70,8 @@ export default function Observation({ name, back, analyze }: {
     <Text style={s.heading}>What is {name} doing?</Text>
     <Text style={s.copy}>Pick a video up to 30 seconds showing the whole pet. Avoid people and personal details. Review six stills before sending anything.</Text>
     {clip && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-      {clip.frames.map((frame,i) => <Image key={i} accessibilityLabel={'Moment ' + (i+1)}
-        source={{ uri: 'data:image/jpeg;base64,' + frame }} style={{ width: '32%', aspectRatio: 1, borderRadius: 8 }} />)}
+      {clip.frames.map((frame,i) => <Image resizeMode="contain" key={i} accessibilityLabel={'Moment ' + (i+1)}
+        source={{ uri: 'data:image/jpeg;base64,' + frame }} style={{ width: '32%', height: 100, backgroundColor: '#eee', borderRadius: 8 }} />)}
     </View>}
     {!!problem && <Text style={s.error}>{problem}</Text>}
     {clip && (analyze ? <>

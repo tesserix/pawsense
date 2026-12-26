@@ -7,12 +7,12 @@ import Observation from '../Observation'
 import CommunityScreen from '../CommunityScreen'
 import { demoCommunity } from '../community'
 import Recorder from '../Recorder'
-import SignIn, { type Session, type Provider } from '../SignIn'
+import SignIn, { demoMode, type Session, type Provider } from '../SignIn'
 import { Button, Field, Page, s } from '../ui'
 
 type Account = { firstName: string, pets: Pet[] }
 const demos = new Map<Provider, Account>()
-const localCommunity = __DEV__ ? demoCommunity() : undefined
+const localCommunity = demoMode ? demoCommunity() : undefined
 const api = process.env.EXPO_PUBLIC_API_URL
 
 export default function Home() {
@@ -22,7 +22,7 @@ export default function Home() {
 }
 
 function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
-  const demo = __DEV__ ? demos.get(provider) : undefined
+  const demo = demoMode ? demos.get(provider) : undefined
   const [firstName, identify] = useState(demo?.firstName ?? '')
   const [editing, setEditing] = useState(false)
   const [name, type] = useState('')
@@ -73,7 +73,7 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
   async function createAccount() {
     const first = name.trim()
     if (!first) return
-    if (__DEV__) demos.set(provider, { firstName: first, pets })
+    if (demoMode) demos.set(provider, { firstName: first, pets })
     else await request('account', 'PUT', { first_name: first })
     identify(first)
     setEditing(false)
@@ -82,7 +82,7 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
 
   async function sync(method: 'POST' | 'PUT' | 'DELETE', pet: Pet) {
     let result = pet
-    if (__DEV__) {
+    if (demoMode) {
       if (!pet.id) result = { ...pet, id: String(Date.now()) }
     } else {
       const path = pet.id ? 'pets/' + pet.id : 'pets'
@@ -91,7 +91,7 @@ function Profiles({ token, provider, exit }: Session & { exit: () => void }) {
     }
     const next = method === 'DELETE' ? pets.filter(p => p.id !== pet.id) :
       method === 'POST' ? [...pets, result] : pets.map(p => p.id === pet.id ? result : p)
-    if (__DEV__) {
+    if (demoMode) {
       demos.set(provider, { firstName, pets: next })
       if (method === 'DELETE' && localCommunity?.mine(provider, pet.id)) localCommunity.hide(provider, pet.id)
     }
