@@ -1,0 +1,112 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: PawSense Mumbai workload access
+Parameters:
+  Vpc:
+    Type: AWS::EC2::VPC::Id
+  CustomerPool:
+    Type: String
+    AllowedPattern: 'ap-south-1_[a-zA-Z0-9]+'
+Resources:
+  AppRead:
+    Type: AWS::IAM::Policy
+    Properties:
+      Roles: [pawsense-production-runtime]
+      PolicyName: PawSenseSecrets
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource:
+              - !Sub 'arn:aws:secretsmanager:ap-south-1:${AWS::AccountId}:secret:pawsense/production/pawsense-database-??????'
+              - !Sub 'arn:aws:secretsmanager:ap-south-1:${AWS::AccountId}:secret:pawsense/production/pawsense-solo-??????'
+  Migration:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: pawsense-production-migration
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ecs-tasks.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref 'AWS::AccountId'}
+              ArnLike: {'aws:SourceArn': !Sub 'arn:aws:ecs:ap-south-1:${AWS::AccountId}:*'}
+      Policies:
+        - PolicyName: InitialSchema
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  - !Sub 'arn:aws:secretsmanager:ap-south-1:${AWS::AccountId}:secret:pawsense/production/pawsense-bootstrap-??????'
+                  - !Sub 'arn:aws:secretsmanager:ap-south-1:${AWS::AccountId}:secret:pawsense/production/pawsense-database-??????'
+  Infrastructure:
+    Type: AWS::IAM::Policy
+    Properties:
+      Roles: [pawsense-production-provision]
+      PolicyName: ProvisionPawSense
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: [cloudformation:CreateStack, cloudformation:DescribeStacks, cloudformation:DescribeStackEvents]
+            Resource:
+              - !Sub 'arn:aws:cloudformation:ap-south-1:${AWS::AccountId}:stack/pawsense-production-network/*'
+              - !Sub 'arn:aws:cloudformation:ap-south-1:${AWS::AccountId}:stack/pawsense-production-data/*'
+          - Effect: Allow
+            Action: [ec2:Describe*, elasticloadbalancing:Describe*, rds:Describe*, secretsmanager:GetRandomPassword]
+            Resource: '*'
+            Condition:
+              StringEquals: {'aws:RequestedRegion': ap-south-1}
+          - Effect: Allow
+            Action: [ec2:CreateSubnet, ec2:CreateRouteTable, ec2:AssociateRouteTable, ec2:CreateSecurityGroup, ec2:AuthorizeSecurityGroupEgress, ec2:RevokeSecurityGroupEgress, ec2:AuthorizeSecurityGroupIngress, ec2:CreateTags]
+            Resource:
+              - !Sub 'arn:aws:ec2:ap-south-1:${AWS::AccountId}:vpc/${Vpc}'
+              - !Sub 'arn:aws:ec2:ap-south-1:${AWS::AccountId}:subnet/*'
+              - !Sub 'arn:aws:ec2:ap-south-1:${AWS::AccountId}:route-table/*'
+              - !Sub 'arn:aws:ec2:ap-south-1:${AWS::AccountId}:security-group/*'
+              - !Sub 'arn:aws:ec2:ap-south-1:${AWS::AccountId}:security-group-rule/*'
+            Condition:
+              ForAnyValue:StringEquals: {'aws:CalledVia': cloudformation.amazonaws.com}
+          - Effect: Allow
+            Action: [elasticloadbalancing:CreateLoadBalancer, elasticloadbalancing:CreateListener, elasticloadbalancing:CreateRule, elasticloadbalancing:CreateTargetGroup, elasticloadbalancing:AddTags, elasticloadbalancing:ModifyLoadBalancerAttributes, elasticloadbalancing:ModifyTargetGroupAttributes]
+            Resource:
+              - !Sub 'arn:aws:elasticloadbalancing:ap-south-1:${AWS::AccountId}:*/app/pawsense-production/*'
+              - !Sub 'arn:aws:elasticloadbalancing:ap-south-1:${AWS::AccountId}:targetgroup/pawsense-production-api/*'
+            Condition:
+              ForAnyValue:StringEquals: {'aws:CalledVia': cloudformation.amazonaws.com}
+          - Effect: Allow
+            Action: [rds:CreateDBSubnetGroup, rds:CreateDBInstance, rds:AddTagsToResource, rds:ListTagsForResource]
+            Resource:
+              - !Sub 'arn:aws:rds:ap-south-1:${AWS::AccountId}:*:pawsense-production'
+              - !Sub 'arn:aws:rds:ap-south-1:${AWS::AccountId}:*:default*'
+            Condition:
+              ForAnyValue:StringEquals: {'aws:CalledVia': cloudformation.amazonaws.com}
+          - Effect: Allow
+            Action: [secretsmanager:CreateSecret, secretsmanager:GetSecretValue, secretsmanager:DescribeSecret, secretsmanager:TagResource]
+            Resource:
+              - !Sub 'arn:aws:secretsmanager:ap-south-1:${AWS::AccountId}:secret:pawsense/production/pawsense-bootstrap-*'
+              - !Sub 'arn:aws:secretsmanager:ap-south-1:${AWS::AccountId}:secret:pawsense/production/pawsense-database-*'
+            Condition:
+              ForAnyValue:StringEquals: {'aws:CalledVia': cloudformation.amazonaws.com}
+          - Effect: Allow
+            Action: [cognito-idp:CreateUserPoolClient, cognito-idp:CreateIdentityProvider, cognito-idp:ListIdentityProviders, cognito-idp:ListUserPoolClients]
+            Resource: !Sub 'arn:aws:cognito-idp:ap-south-1:${AWS::AccountId}:userpool/${CustomerPool}'
+          - Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource: !Sub 'arn:aws:secretsmanager:ap-south-1:${AWS::AccountId}:secret:pawsense/production/pawsense-google-??????'
+          - Effect: Allow
+            Action: iam:PassRole
+            Resource:
+              - !GetAtt Migration.Arn
+              - !Sub 'arn:aws:iam::${AWS::AccountId}:role/pawsense-production-execution'
+            Condition:
+              StringEquals: {iam:PassedToService: ecs-tasks.amazonaws.com}
+          - Effect: Allow
+            Action: [ecs:RegisterTaskDefinition, ecs:RunTask, ecs:DescribeTasks, ecs:TagResource]
+            Resource:
+              - !Sub 'arn:aws:ecs:ap-south-1:${AWS::AccountId}:task-definition/pawsense-production-migrate:*'
+              - !Sub 'arn:aws:ecs:ap-south-1:${AWS::AccountId}:task/pawsense-production/*'

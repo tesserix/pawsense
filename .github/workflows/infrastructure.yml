@@ -1,0 +1,48 @@
+name: Create private PawSense network and database
+on: workflow_dispatch
+permissions:
+  contents: read
+  id-token: write
+concurrency: pawsense-foundation
+jobs:
+  provision:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: pipx run cfn-lint infra/*.yaml -r ap-south-1
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          aws-region: ap-south-1
+          allowed-account-ids: ${{ vars.PRODUCTION_ACCOUNT }}
+          role-to-assume: arn:aws:iam::${{ vars.PRODUCTION_ACCOUNT }}:role/pawsense-production-provision
+          mask-aws-account-id: true
+      - name: Create dedicated stacks in the verified production VPC
+        env:
+          VPC: ${{ vars.VPC_ID }}
+          CERT: ${{ vars.CERTIFICATE }}
+          ROUTES: ${{ vars.APP_ROUTES }}
+          EDGE: ${{ vars.EDGE_SUBNETS }}
+        run: |
+          set -euo pipefail
+          stack() {
+            local tier=$1 name=pawsense-production-$1
+            shift
+            if state=$(aws cloudformation describe-stacks --stack-name "$name" --query 'Stacks[0].StackStatus' --output text 2> "$RUNNER_TEMP/query"); then
+              [[ "$state" == CREATE_COMPLETE ]] && return
+              [[ "$state" == CREATE_IN_PROGRESS ]] || exit 1
+            else
+              grep -q 'does not exist' "$RUNNER_TEMP/query" || exit 1
+              aws cloudformation create-stack --stack-name "$name" --template-body "file://infra/$tier.yaml" --disable-rollback --enable-termination-protection --parameters ParameterKey=Vpc,ParameterValue="$VPC" ParameterKey=FirstZone,ParameterValue=ap-south-1a ParameterKey=SecondZone,ParameterValue=ap-south-1b "$@" >/dev/null
+            fi
+            aws cloudformation wait stack-create-complete --stack-name "$name"
+          }
+          stack network ParameterKey=FirstCidr,ParameterValue=10.10.22.0/26 ParameterKey=SecondCidr,ParameterValue=10.10.22.64/26 \
+            ParameterKey=PrivateRouteTableA,ParameterValue="${ROUTES%,*}" ParameterKey=PrivateRouteTableB,ParameterValue="${ROUTES#*,}" \
+            "ParameterKey=IngressSubnets,ParameterValue='$EDGE'" ParameterKey=Certificate,ParameterValue="$CERT" ParameterKey=ApiHost,ParameterValue=api-pawsense.tesserix.app
+          group=$(aws cloudformation describe-stacks --stack-name pawsense-production-network --query "Stacks[0].Outputs[?OutputKey=='ApiGroup'].OutputValue|[0]" --output text)
+          stack data ParameterKey=FirstCidr,ParameterValue=10.10.22.128/26 ParameterKey=SecondCidr,ParameterValue=10.10.22.192/26 ParameterKey=ApiGroup,ParameterValue="$group"

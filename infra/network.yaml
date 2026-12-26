@@ -85,6 +85,7 @@ Resources:
   Edge:
     Type: AWS::ElasticLoadBalancingV2::LoadBalancer
     Properties:
+      Name: pawsense-production
       Scheme: internet-facing
       Subnets: !Ref IngressSubnets
       SecurityGroups: [!GetAtt EdgeGroup.GroupId]

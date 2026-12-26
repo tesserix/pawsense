@@ -13,11 +13,6 @@ Parameters:
     Type: String
   ApiGroup:
     Type: AWS::EC2::SecurityGroup::Id
-  BootstrapPassword:
-    Type: String
-    NoEcho: true
-    MinLength: 32
-    MaxLength: 128
 Rules:
   SeparateZones:
     Assertions:
@@ -57,6 +52,7 @@ Resources:
   DatabaseNetwork:
     Type: AWS::RDS::DBSubnetGroup
     Properties:
+      DBSubnetGroupName: pawsense-production
       DBSubnetGroupDescription: PawSense isolated database subnets
       SubnetIds: [!Ref SubnetA, !Ref SubnetB]
   DatabaseGroup:
@@ -69,14 +65,30 @@ Resources:
           FromPort: 5432
           ToPort: 5432
           SourceSecurityGroupId: !Ref ApiGroup
+  Bootstrap:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Name: pawsense/production/pawsense-bootstrap
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"pawsense_bootstrap"}'
+        GenerateStringKey: password
+        PasswordLength: 40
+        ExcludePunctuation: true
+  Application:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Name: pawsense/production/pawsense-database
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"pawsense_app"}'
+        GenerateStringKey: password
+        PasswordLength: 40
+        ExcludePunctuation: true
   Database:
     Type: AWS::RDS::DBInstance
-    # CloudFormation dynamic references do not support OpenBao. The protected
-    # deployer must supply a masked bootstrap value directly from OpenBao.
-    Metadata:
-      cfn-lint:
-        config:
-          ignore_checks: [W1011]
     DependsOn: [RoutesA, RoutesB]
     DeletionPolicy: Snapshot
     UpdateReplacePolicy: Snapshot
@@ -86,7 +98,8 @@ Resources:
       DBName: pawsense
       DBInstanceClass: db.t4g.small
       MasterUsername: pawsense_bootstrap
-      MasterUserPassword: !Ref BootstrapPassword
+      DBInstanceIdentifier: pawsense-production
+      MasterUserPassword: !Sub '{{resolve:secretsmanager:${Bootstrap}:SecretString:password}}'
       DBSubnetGroupName: !Ref DatabaseNetwork
       VPCSecurityGroups: [!GetAtt DatabaseGroup.GroupId]
       MultiAZ: true
