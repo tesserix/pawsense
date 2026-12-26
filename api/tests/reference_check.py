@@ -10,7 +10,10 @@ assert pack["version"] == 1
 for species in ("dog","cat","bird"):
     for topic in set(topics) - {"unrelated"}:
         entries = [e for e in pack["entries"] if species in e["species"] and topic in e["topics"]]
-        assert entries, (species, topic)
+        if topic == "feathers" and species != "bird":
+            assert not entries, "Feather guidance must be bird-only"
+        else:
+            assert entries, (species, topic)
 for entry in pack["entries"]:
     assert entry["note"] and entry["source"] and entry["question"]
     link = urlsplit(entry["url"])
