@@ -1,3 +1,6 @@
+import { sessions, verifiedAccess } from './keychain'
+import type { Provider } from './session'
+export type { Provider } from './session'
 import { appleAvailable, useDemoAccounts, welcomeWidth } from './mode'
 import { exchangeCodeAsync, useAuthRequest } from 'expo-auth-session'
 import { useState } from 'react'
@@ -6,7 +9,6 @@ import { ProviderMark } from './ProviderMark'
 import { Page, s } from './ui'
 import { customerColors as c } from './theme'
 
-export type Provider = 'Google' | 'SignInWithApple'
 export type Session = { provider: Provider, owner: string, token?: string }
 export const demoMode = useDemoAccounts(__DEV__, process.env.EXPO_PUBLIC_MODE)
 const host = process.env.EXPO_PUBLIC_COGNITO_DOMAIN
@@ -35,15 +37,7 @@ function ProviderButton({ provider, enter, pending, setPending }: {
       const response = await exchangeCodeAsync({
         clientId, redirectUri, code: result.params.code, extraParams: { code_verifier: request.codeVerifier },
       }, discovery)
-      if (!response.accessToken) throw Error()
-      const identity = await fetch(host + '/oauth2/userInfo', {
-        headers: { Authorization: 'Bearer ' + response.accessToken },
-        signal: AbortSignal.timeout(10000),
-      })
-      if (!identity.ok) throw Error()
-      const { sub } = await identity.json()
-      if (typeof sub !== 'string' || !/^[0-9a-f-]{36}$/i.test(sub)) throw Error()
-      enter({ provider, owner: sub, token: response.accessToken })
+      enter(await sessions.login(provider, await verifiedAccess(response)))
     } catch {
       setError(true)
     } finally {

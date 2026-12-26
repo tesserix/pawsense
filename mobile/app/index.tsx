@@ -1,3 +1,5 @@
+import { sessions } from '../keychain'
+import { Expired } from '../session'
 import { deviceDrafts, petFormKey, removePhoto } from '../deviceDrafts'
 import { availableInDemo, validUsername } from '../profile'
 import { useEffect, useState } from 'react'
@@ -20,8 +22,33 @@ const api = process.env.EXPO_PUBLIC_API_URL
 
 export default function Home() {
   const [session, set] = useState<Session>()
+  const [checking, check] = useState(!demoMode)
+  const [unavailable, warn] = useState(false)
+  async function restore() {
+    check(true)
+    warn(false)
+    try { set(await sessions.restore()) }
+    catch { warn(true) }
+    finally { check(false) }
+  }
+  useEffect(() => { if (!demoMode) void restore() }, [])
+  async function logout() {
+    if (!demoMode) {
+      try { await sessions.logout() }
+      catch { Alert.alert('Could not remove saved sign-in', 'Unlock your device and try again.'); return }
+    }
+    set(undefined)
+    warn(false)
+  }
+  if (checking) return <Page><Text style={s.copy}>Opening PawSense…</Text></Page>
+  if (unavailable) return <Page>
+    <Text style={s.heading}>Can’t reconnect right now</Text>
+    <Text style={s.copy}>Your drafts are still on this device.</Text>
+    <Button label="Try again" onPress={restore} />
+    <Button label="Sign out" variant="ghost" onPress={logout} />
+  </Page>
   if (!session) return <SignIn enter={set} />
-  return <Profiles {...session} exit={() => set(undefined)} />
+  return <Profiles {...session} exit={logout} />
 }
 
 function Profiles({ token, owner, provider, exit }: Session & { exit: () => void }) {
@@ -47,10 +74,18 @@ function Profiles({ token, owner, provider, exit }: Session & { exit: () => void
 
   async function request(path: string, method: string, data?: unknown) {
     if (!token || !api) throw Error()
-    const response = await fetch(api + '/v1/' + path, {
+    const send = (token: string) => fetch(api + '/v1/' + path, {
       method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       body: data ? JSON.stringify(data) : undefined, signal: AbortSignal.timeout(path.endsWith('/observations') ? 28000 : 12000),
     })
+    let response: Response
+    try {
+      response = await send(await sessions.bearer(owner))
+      if (response.status === 401) response = await send(await sessions.bearer(owner, true))
+    } catch (error) {
+      if (error instanceof Expired) exit()
+      throw error
+    }
     if (response.status === 401) exit()
     if (path === 'account' && response.status === 409) throw Error(taken)
     if (!response.ok) throw Error()
