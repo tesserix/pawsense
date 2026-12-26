@@ -12,6 +12,7 @@ from observation_agent import ObservationFailure, classify, definition
 async def main():
     frames = ["test-frame"] * 6
     calls = []
+    grant = str(uuid4())
     owner = str(uuid4())
 
     async def send(body, headers):
@@ -27,7 +28,7 @@ async def main():
         assert headers["X-Product-ID"] == "pawsense"
         assert headers["X-Agent-ID"] == "pawsense-body-language"
         assert headers["X-Agent-Version"] == "1.0.0"
-        assert headers["Authorization"] == "Bearer fixture"
+        assert headers["Authorization"] == f"Bearer {grant}"
         assert body["response_format"]["json_schema"]["name"] == "pawsense_cues_india_v1"
         assert len(body["messages"][1]["content"]) == 6
         assert body["model"] == "vertex-chat"
@@ -37,7 +38,7 @@ async def main():
     assert definition("dog").agent.scopes == ("agentgateway/invoke",)
     original = AgentRunner.run
     with patch.object(AgentRunner, "run", autospec=True, side_effect=original) as runner:
-        result = await classify("dog", frames, "fixture", owner, send)
+        result = await classify("dog", frames, grant, owner, send)
     assert principal_here() is None
     assert result == "play_bow" and len(calls) == 1
 
@@ -46,7 +47,7 @@ async def main():
             return {"choices": [{"finish_reason": finish, "message": {
                 "content": content, "refusal": refusal,
             }}]}
-        return await classify("cat", frames, "fixture", owner, respond)
+        return await classify("cat", frames, grant, owner, respond)
 
     assert await reply('{"cue":"unknown"}') == "unknown"
     assert await reply(" unknown\n") == "unknown"
@@ -70,7 +71,7 @@ async def main():
         else:
             raise AssertionError("accepted invalid observation")
     try:
-        await classify("dog", frames[:5], "fixture", owner, send)
+        await classify("dog", frames[:5], grant, owner, send)
     except ValueError:
         pass
     else:
