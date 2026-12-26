@@ -1,0 +1,69 @@
+name: Provision PawSense foundation
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: pawsense-production
+jobs:
+  provision:
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AWS_REGION: ap-south-1
+      POOL: ${{ vars.GATEWAY_POOL }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          aws-region: ap-south-1
+          allowed-account-ids: ${{ vars.PLATFORM_ACCOUNT }}
+          role-to-assume: arn:aws:iam::${{ vars.PLATFORM_ACCOUNT }}:role/pawsense-platform-provision
+          mask-aws-account-id: true
+      - name: Create only the dedicated machine identity, never print its credentials
+        run: |
+          set -euo pipefail
+          : "${POOL:?}"
+          count=$(aws cognito-idp list-user-pool-clients --user-pool-id "$POOL" --query "length(UserPoolClients[?ClientName=='pawsense-api-production'])" --output json)
+          if [[ "$count" == 0 ]]; then
+            aws cognito-idp create-user-pool-client --user-pool-id "$POOL" --client-name pawsense-api-production \
+              --generate-secret --allowed-o-auth-flows-user-pool-client --allowed-o-auth-flows client_credentials \
+              --allowed-o-auth-scopes agentgateway/invoke --explicit-auth-flows ALLOW_REFRESH_TOKEN_AUTH \
+              --access-token-validity 30 --token-validity-units AccessToken=minutes \
+              --query UserPoolClient.ClientName --output text | grep -Fx pawsense-api-production
+          else
+            test "$count" = 1
+          fi
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          aws-region: ap-south-1
+          allowed-account-ids: ${{ vars.PRODUCTION_ACCOUNT }}
+          role-to-assume: arn:aws:iam::${{ vars.PRODUCTION_ACCOUNT }}:role/pawsense-production-provision
+          mask-aws-account-id: true
+          unset-current-credentials: true
+      - name: Create missing service prerequisites without updating existing stacks
+        run: |
+          set -euo pipefail
+          for tier in compute customer; do
+            name=pawsense-production-$tier
+            options=()
+            if [[ "$tier" == customer ]]; then
+              options+=(--parameters ParameterKey=DomainPrefix,ParameterValue=pawsense-production-login)
+            fi
+            if status=$(aws cloudformation describe-stacks --stack-name "$name" --query 'Stacks[0].StackStatus' --output text 2> "$RUNNER_TEMP/status"); then
+              [[ "$status" == CREATE_COMPLETE || "$status" == UPDATE_COMPLETE ]] || exit 1
+              continue
+            fi
+            grep -q 'does not exist' "$RUNNER_TEMP/status" || exit 1
+            aws cloudformation create-stack --stack-name "$name" --template-body "file://infra/$tier.yaml" \
+              --enable-termination-protection --disable-rollback "${options[@]}" >/dev/null
+            aws cloudformation wait stack-create-complete --stack-name "$name" || {
+              aws cloudformation describe-stack-events --stack-name "$name" --query 'StackEvents[].[LogicalResourceId,ResourceStatus]' --output table
+              exit 1
+            }
+          done
