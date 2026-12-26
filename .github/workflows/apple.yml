@@ -1,0 +1,58 @@
+name: Connect Apple sign-in
+on: workflow_dispatch
+permissions:
+  id-token: write
+jobs:
+  configure:
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          aws-region: ap-south-1
+          allowed-account-ids: ${{ vars.PRODUCTION_ACCOUNT }}
+          role-to-assume: arn:aws:iam::${{ vars.PRODUCTION_ACCOUNT }}:role/pawsense-production-provision
+          mask-aws-account-id: true
+      - run: python -m pip install --quiet boto3
+      - name: Register Apple federation and public code client without exporting credentials
+        env:
+          CLIENT_ID: ${{ vars.CLIENT_ID }}
+          POOL_ID: ${{ vars.POOL_ID }}
+        run: |
+          python - <<'PY'
+          import json, os, boto3
+          from botocore.exceptions import ClientError
+          def aws(service, action, **props):
+              try:
+                  return getattr(boto3.client(service,region_name="ap-south-1"),action.replace("-","_"))(**props)
+              except ClientError as exc:
+                  raise SystemExit(action+" failed "+exc.response["Error"]["Code"]) from None
+              except Exception as exc:
+                  raise SystemExit(action+" failed "+type(exc).__name__) from None
+          pool = os.environ["POOL_ID"]
+          def cognito(action, **props):
+              return aws("cognito-idp", action, UserPoolId=pool, **props)
+          assert pool.startswith("ap-south-1_") and len(pool)>14
+          client = os.environ["CLIENT_ID"]
+          def current():
+              return cognito("describe-user-pool-client",ClientId=client)["UserPoolClient"]
+          cfg = current()
+          assert cfg["ClientName"] == "pawsense-production-mobile" and "ClientSecret" not in cfg
+          assert cfg["CallbackURLs"] == ["pawsense://callback"] and cfg["AllowedOAuthFlows"] == ["code"]
+          assert set(cfg["SupportedIdentityProviders"]) in ({"Google"},{"Google","SignInWithApple"})
+          if not any(p["ProviderName"]=="SignInWithApple" for p in cognito("list-identity-providers",MaxResults=60)["Providers"]):
+              key = aws("secretsmanager","get-secret-value",SecretId="pawsense/production/pawsense-apple")["SecretString"]
+              cognito("create-identity-provider",ProviderName="SignInWithApple",ProviderType="SignInWithApple",
+                      ProviderDetails={"client_id":"com.tesserix.pawsense.login","team_id":"2CRHRRYBPL",
+                          "key_id":"W7FK7JPC89","private_key":"".join(key.splitlines()),"authorize_scopes":"name email"},
+                      AttributeMapping={"username":"sub"})
+          if "SignInWithApple" not in cfg["SupportedIdentityProviders"]:
+              allowed = boto3.client("cognito-idp").meta.service_model.operation_model("UpdateUserPoolClient").input_shape.members
+              args = {k:v for k,v in cfg.items() if k in allowed and k != "UserPoolId"}
+              args["SupportedIdentityProviders"] = ["Google","SignInWithApple"]
+              cognito("update-user-pool-client", **args)
+          assert set(current()["SupportedIdentityProviders"]) == {"Google","SignInWithApple"}
+          print("Apple and Google enabled on the same code client")
+          PY
