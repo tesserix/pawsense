@@ -1,7 +1,10 @@
+from secrets import token_hex
+
 from startup import runtime_env
 
 keys = {"keys": [{"kid": "test"}]}
-url = "postgresql://pawsense_app@example.ap-south-1.rds.amazonaws.com/pawsense?sslmode=verify-full&sslrootcert=/etc/rds.pem"
+password = token_hex(16)
+url = f"postgresql://pawsense_app:{password}@example.ap-south-1.rds.amazonaws.com/pawsense?sslmode=verify-full&sslrootcert=/etc/rds.pem"
 for invalid in [url.replace("verify-full", "require"), url.replace("pawsense_app", "postgres"),
                 url.replace("ap-south-1", "us-east-1"), url.replace("/pawsense?", "/other?")]:
     try:
@@ -12,10 +15,11 @@ for invalid in [url.replace("verify-full", "require"), url.replace("pawsense_app
 assert runtime_env(lambda name: url if name.endswith("-url") else "test", keys)["DATABASE_URL"] == url
 
 from startup import database_url
+record = {"username": "pawsense_app", "password": password + "/suffix"}
 assert database_url("pawsense-production.example.ap-south-1.rds.amazonaws.com",
-                    {"username":"pawsense_app","password":"a/b"}).startswith("postgresql://pawsense_app:a%2Fb@")
+                    record).startswith(f"postgresql://pawsense_app:{password}%2Fsuffix@")
 try:
-    database_url("not-rds.example", {"username":"pawsense_app","password":"test"})
+    database_url("not-rds.example", record)
 except ValueError:
     pass
 else:
