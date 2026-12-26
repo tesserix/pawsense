@@ -1,0 +1,32 @@
+name: Verify production identity
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  identity:
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          aws-region: ap-south-1
+          allowed-account-ids: ${{ vars.PRODUCTION_ACCOUNT }}
+          role-to-assume: arn:aws:iam::${{ vars.PRODUCTION_ACCOUNT }}:role/pawsense-production-deploy
+          role-session-name: pawsense-check-${{ github.run_id }}
+          mask-aws-account-id: true
+          inline-session-policy: >-
+            {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["sts:GetCallerIdentity","ec2:DescribeSubnets"],"Resource":"*"}]}
+      - name: Confirm the role and VPC without writing to AWS
+        env:
+          ACCOUNT: ${{ vars.PRODUCTION_ACCOUNT }}
+          VPC_ID: ${{ vars.VPC_ID }}
+        run: |
+          set -euo pipefail
+          expected="arn:aws:sts::$ACCOUNT:assumed-role/pawsense-production-deploy/pawsense-check-$GITHUB_RUN_ID"
+          test "$(aws sts get-caller-identity --query Arn --output text)" = "$expected"
+          count=$(aws ec2 describe-subnets --filters "Name=vpc-id,Values=$VPC_ID" --query 'length(Subnets)' --output text)
+          test "$count" -ge 2

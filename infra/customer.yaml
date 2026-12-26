@@ -1,0 +1,61 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: PawSense customer identity, separate from the gateway machine client
+Parameters:
+  DomainPrefix:
+    Type: String
+    AllowedPattern: 'pawsense-[a-z0-9-]+'
+  ProvidersReady:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+Conditions:
+  Federated: !Equals [!Ref ProvidersReady, 'true']
+Resources:
+  Customers:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolName: pawsense-production-customers
+      DeletionProtection: ACTIVE
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+      UsernameConfiguration:
+        CaseSensitive: false
+      UserPoolTags:
+        Product: pawsense
+  Login:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Ref DomainPrefix
+      UserPoolId: !Ref Customers
+  Mobile:
+    Condition: Federated
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: pawsense-production-mobile
+      UserPoolId: !Ref Customers
+      GenerateSecret: false
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid]
+      SupportedIdentityProviders: [Google, SignInWithApple]
+      CallbackURLs: ['pawsense://callback']
+      ExplicitAuthFlows: [ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      AccessTokenValidity: 30
+      IdTokenValidity: 30
+      RefreshTokenValidity: 1
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+        RefreshToken: days
+Outputs:
+  PoolId:
+    Value: !Ref Customers
+  PublicClientId:
+    Condition: Federated
+    Value: !Ref Mobile
+  HostedOrigin:
+    Value: !Sub 'https://${DomainPrefix}.auth.${AWS::Region}.amazoncognito.com'
