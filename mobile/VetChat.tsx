@@ -44,6 +44,7 @@ export default function VetChat({ pet, back, post }: {pet: Pet, back: () => void
   const [busy, wait] = useState(false)
   const [urgent, flag] = useState(false)
   const [directory, find] = useState(false)
+  const immediate = urgent || emergency(text) || answer?.urgency === 'emergency'
   const done = answer?.question === 'finish'
   const prompt = answer?.prompt || 'What have you noticed about ' + pet.name + '?'
   const summary = [pet.name, ...turns.flatMap(t => [t.prompt,t.text]), answer && titles[answer.urgency],
@@ -69,7 +70,7 @@ export default function VetChat({ pet, back, post }: {pet: Pet, back: () => void
   function reset() {
     setTurns([]); reply(undefined); flag(false); input(''); attach(undefined); fail('')
   }
-  if (directory) return <Vets post={post} urgent={urgent || answer?.urgency==='emergency'} back={() => find(false)} />
+  if (directory) return <Vets post={post} urgent={immediate} back={() => find(false)} />
   return <Page title="Vet AI" back={back} follow>
     <Text style={s.name}>{pet.name} · {pet.species}</Text>
     <Text style={s.hint}>{reminder}</Text>
@@ -98,8 +99,9 @@ export default function VetChat({ pet, back, post }: {pet: Pet, back: () => void
         <Button label="Share with your vet" variant="secondary" onPress={() => Share.share({ message:summary })} />
       </> : <>
         <Text style={s.name}>{prompt}</Text>
-        <TextInput style={[s.input,{minHeight:82,paddingTop:12}]} multiline accessibilityLabel="Message" value={text}
+        <TextInput style={[s.input,{minHeight:82,maxHeight:140,paddingTop:12}]} multiline accessibilityLabel="Message" value={text}
           placeholder="Describe the signs or say you’re unsure" maxLength={700} editable={!busy} onChangeText={input} />
+        {immediate && <Button label="Find emergency vets now" onPress={() => find(true)} />}
         {photo ? <View style={{flexDirection:'row',alignItems:'center'}}>
           <Image source={{uri:'data:image/jpeg;base64,'+photo}} style={{width:60,height:60,borderRadius:10}}/>
           <Button label="Remove photo" variant="ghost" disabled={busy} onPress={() => attach(undefined)}/>

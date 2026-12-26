@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Check, ChevronLeft } from 'lucide-react-native'
@@ -25,7 +25,7 @@ export const s = StyleSheet.create({
 })
 
 export function Page({ title, back, children, follow }: { title?: string, back?: () => void, children: ReactNode, follow?: boolean }) {
-  const scroll = useRef<ScrollView>(null)
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   return <SafeAreaView style={s.page}>
     {title && <View style={s.header}>
       {back ? <Pressable accessibilityRole="button" accessibilityLabel="Back" style={s.back} onPress={back}>

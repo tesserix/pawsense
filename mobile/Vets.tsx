@@ -79,6 +79,7 @@ export default function Vets({ back, post, urgent = false }: { back: () => void,
       return <View key={p.id} style={{gap:6,borderTopWidth:1,borderColor:'#E7E7E7',paddingTop:14,paddingBottom:4}}>
         <Text style={s.name}>{p.displayName.text}</Text>
         <Text style={s.label}>{p.km != null ? p.km.toFixed(1)+' km · ' : ''}{p.rating ? '★ '+p.rating.toFixed(1)+' ('+(p.userRatingCount ?? 0)+')' : 'No rating'} · {state}</Text>
+        <Text style={s.hint}>Google Maps</Text>
         <Text selectable style={s.copy}>{p.formattedAddress}</Text>
         {!!phone && <Text selectable style={s.hint}>{p.internationalPhoneNumber}</Text>}
         {p.attributions?.map((a,i) => <Text key={i} style={s.hint} onPress={() => a.providerUri?.startsWith('https://') && open(a.providerUri)}>{a.provider}</Text>)}
