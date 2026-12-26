@@ -176,6 +176,19 @@ async fn gateway(
     drop(pipe);
     let output = child.wait_with_output().await?;
     if !output.status.success() {
+        let reason = match output.status.code() {
+            Some(10) => "gateway",
+            Some(11) => "envelope",
+            Some(12) => "refusal_or_tool",
+            Some(13) => "truncated",
+            Some(14) => "incomplete",
+            Some(15) => "empty",
+            Some(16) => "invalid_cue",
+            Some(17) => "runner",
+            Some(18) => "species_mismatch",
+            _ => "process",
+        };
+        eprintln!("observation_failed reason={reason}");
         return Err("agent unavailable".into());
     }
     Ok(serde_json::from_slice(&output.stdout)?)

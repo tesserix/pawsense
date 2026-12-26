@@ -6,7 +6,7 @@ from unittest.mock import patch
 from tesserix_adk import AgentRunner
 from tesserix_adk.core.identity import AuthMethod, current_principal, principal_here
 
-from observation_agent import classify, definition
+from observation_agent import ObservationFailure, classify, definition
 
 
 async def main():
@@ -49,7 +49,14 @@ async def main():
         return await classify("cat", frames, "fixture", owner, respond)
 
     assert await reply('{"cue":"unknown"}') == "unknown"
+    assert await reply(" unknown\n") == "unknown"
+    assert await reply('"retreat"', "STOP") == "retreat"
+    assert await reply('```json\n{"cue":"upright_tail"}\n```') == "upright_tail"
+    assert await reply([{"type": "text", "text": "retreat"}]) == "retreat"
     for args in [
+        ("retreat or unknown",), ("play_bow",), ("retreat", "content_filter"),
+        ('{"cue":"unknown","cue":"retreat"}',), ('{"cue":"retreat"',),
+        ([{"type": "text", "text": "retreat"}, {"type": "text", "text": "unknown"}],),
         ('{"cue":"retreat"}', "length"),
         ('{"cue":"retreat"}', "stop", "blocked"),
         ("invalid",), (None,), ('{"cue":"play_bow"}',),
@@ -57,7 +64,8 @@ async def main():
     ]:
         try:
             await reply(*args)
-        except Exception:
+        except ObservationFailure as failure:
+            assert failure.code in {12, 13, 14, 15, 16, 18}
             assert principal_here() is None
         else:
             raise AssertionError("accepted invalid observation")

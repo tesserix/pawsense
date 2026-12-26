@@ -24,6 +24,40 @@ class Cue(BaseModel):
     cue: Literal["unknown", "play_bow", "upright_tail", "retreat"]
 
 
+def single_field(pairs):
+    if len(pairs) != 1:
+        raise ValueError("Expected one cue field")
+    return dict(pairs)
+
+
+def parse_cue(content):
+    """Accept one full structured response or an exact enum label, never prose."""
+    if isinstance(content, list):
+        part, = content
+        if part.get("type") != "text" or set(part) != {"type", "text"}:
+            raise ValueError("Unexpected content part")
+        content = part["text"]
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("Missing cue")
+    text = content.strip()
+    lines = text.splitlines()
+    if lines[0] in ("```json", "```") and lines[-1] == "```":
+        text = "\n".join(lines[1:-1]).strip()
+    if text.startswith(("{", '"')):
+        value = json.loads(text, object_pairs_hook=single_field)
+        if isinstance(value, dict):
+            return Cue.model_validate(value)
+        text = value
+    return Cue(cue=text)
+
+
+class ObservationFailure(Exception):
+    """Fixed exit codes cross the private pipe boundary without provider data."""
+
+    def __init__(self, code):
+        self.code = code
+
+
 def definition(species):
     if species not in ("dog", "cat"):
         raise ValueError("Unsupported species")
@@ -57,6 +91,7 @@ class SoloVision:
         self.run_id = run_id
         self.agent, self.frames, self.token, self.send = agent, frames, token, send
         self.used = False
+        self.failure_code = 10
 
     def count_tokens(self, messages):
         # Conservative admission estimate for text plus six bounded thumbnails.
@@ -92,11 +127,19 @@ class SoloVision:
             }},
         }
         result = await self.send(body, headers)
+        self.failure_code = 11
         choice, = result["choices"]
         message = choice["message"]
-        if choice.get("finish_reason") != "stop" or message.get("refusal"):
+        if message.get("refusal") or message.get("tool_calls") or message.get("function_call"):
+            self.failure_code = 12
+            raise ValueError("Unexpected response")
+        if choice.get("finish_reason") not in ("stop", "STOP"):
+            self.failure_code = 13 if choice.get("finish_reason") == "length" else 14
             raise ValueError("Incomplete observation")
-        cue = Cue.model_validate_json(message["content"])
+        content = message.get("content")
+        self.failure_code = 15 if not content else 16
+        cue = parse_cue(content)
+        self.failure_code = 17
         return ModelResponse(content=cue.model_dump_json())
 
 
@@ -112,14 +155,17 @@ async def classify(species, frames, token, owner, send=post):
     )
     run_id = str(uuid4())
     provider = SoloVision(declared.agent, frames, token, send, run_id)
-    with principal_scope(principal):
-        run = await AgentRunner(provider=provider).run(
-            declared, "Review the approved stills.", tenant=principal.tenant, run_id=run_id,
-        )
-    if not isinstance(run.output, Cue):
-        raise RuntimeError("No validated result")
+    try:
+        with principal_scope(principal):
+            run = await AgentRunner(provider=provider).run(
+                declared, "Review the approved stills.", tenant=principal.tenant, run_id=run_id,
+            )
+        if not isinstance(run.output, Cue):
+            raise RuntimeError("No validated result")
+    except Exception as error:
+        raise ObservationFailure(provider.failure_code) from error
     if (species, run.output.cue) in {("cat", "play_bow"), ("dog", "upright_tail")}:
-        raise ValueError("Species mismatch")
+        raise ObservationFailure(18)
     return run.output.cue
 
 
@@ -128,5 +174,7 @@ if __name__ == "__main__":
         payload = json.load(sys.stdin)
         label = asyncio.run(classify(**payload))
         print(json.dumps({"cue": label}))
+    except ObservationFailure as error:
+        sys.exit(error.code)
     except Exception:
         sys.exit(1)
