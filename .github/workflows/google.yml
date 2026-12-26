@@ -15,23 +15,25 @@ jobs:
           allowed-account-ids: ${{ vars.PRODUCTION_ACCOUNT }}
           role-to-assume: arn:aws:iam::${{ vars.PRODUCTION_ACCOUNT }}:role/pawsense-production-provision
           mask-aws-account-id: true
+      - run: python -m pip install --quiet boto3
       - name: Register Google federation and public code client without exporting credentials
         env:
           POOL_ID: ${{ vars.POOL_ID }}
         run: |
           python - <<'PY'
-          import json, os, subprocess
+          import json, os, boto3
+          from botocore.exceptions import ClientError
           def aws(service, action, **props):
-              result = subprocess.run(["aws",service,action,"--no-paginate","--cli-input-json","file:///dev/stdin","--output","json"],
-                                      input=json.dumps(props).encode(),capture_output=True)
-              if result.returncode:
-                  import re
-                  reason = re.search(rb"error occurred \(([A-Za-z]+)\)", result.stderr)
-                  raise SystemExit(action + " failed " + (reason[1].decode() if reason else ""))
-              return json.loads(result.stdout)
+              try:
+                  return getattr(boto3.client(service,region_name="ap-south-1"),action.replace("-","_"))(**props)
+              except ClientError as exc:
+                  raise SystemExit(action+" failed "+exc.response["Error"]["Code"]) from None
+              except Exception as exc:
+                  raise SystemExit(action+" failed "+type(exc).__name__) from None
           pool = os.environ["POOL_ID"]
           def cognito(action, **props):
               return aws("cognito-idp", action, UserPoolId=pool, **props)
+          assert pool.startswith("ap-south-1_") and len(pool)>14
           if not any(p["ProviderName"]=="Google" for p in cognito("list-identity-providers",MaxResults=60)["Providers"]):
               key = json.loads(aws("secretsmanager","get-secret-value",SecretId="pawsense/production/pawsense-google")["SecretString"])
               cognito("create-identity-provider",ProviderName="Google",ProviderType="Google",
