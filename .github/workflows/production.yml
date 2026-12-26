@@ -94,6 +94,9 @@ jobs:
         working-directory: infra/sst
         run: |
           set -euo pipefail
-          npx --yes sst@4.17.2 deploy --stage production
+          if ! npx --yes sst@4.17.2 deploy --stage production; then
+            grep -Eoh 'AccessDenied(Exception)?|[[:alnum:]]+:[[:alpha:]]+ is not authorized|not authorized to perform: [[:alnum:]]+:[[:alpha:]]+|StatusCode: [0-9]+' .sst/log/*.log | sort -u || true
+            exit 1
+          fi
           test "$(curl --max-time 10 -sS -o /dev/null -w '%{http_code}' "$API_ORIGIN/health")" = 204
           test "$(curl --max-time 10 -sS -o /dev/null -w '%{http_code}' "$API_ORIGIN/v1/pets")" = 401

@@ -109,6 +109,16 @@ Resources:
                   - !Sub 'arn:aws:s3:::${StateBucket}/*/pawsense/production.json'
                   - !Sub 'arn:aws:s3:::${StateBucket}/*/pawsense/production/*'
               - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub 'arn:aws:s3:::${StateBucket}/secret/pawsense/_fallback.json'
+              # S3 needs ListBucket to return NoSuchKey on the initial GetObject.
+              # Actual ListObjects calls with max-keys still require the product prefix.
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub 'arn:aws:s3:::${StateBucket}'
+                Condition:
+                  'Null': {'s3:prefix': 'true', 's3:max-keys': 'true'}
+              - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !Sub 'arn:aws:s3:::${StateBucket}'
                 Condition:
