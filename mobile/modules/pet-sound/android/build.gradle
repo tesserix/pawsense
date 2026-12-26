@@ -9,7 +9,7 @@ version = '0.1.0'
 android {
   namespace 'expo.modules.petsound'
   if (providers.environmentVariable('EXPO_PUBLIC_LOCAL_LISTEN').orNull == 'true') {
-    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/petAudio'))
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/petAudio').get().asFile)
   }
 }
 
