@@ -64,10 +64,11 @@ function ProviderButton({ provider, enter, pending, setPending }: {
 export default function SignIn({ enter }: { enter: (session: Session) => void }) {
   const [pending, setPending] = useState<Provider>()
   const { width, height, fontScale } = useWindowDimensions()
+  const portraitWidth = welcomeWidth(width, height, fontScale)
   return <Page>
     <View style={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 16 }}>
       <Image source={require('./assets/welcome-pets.png')} resizeMode="contain" accessible={false}
-        style={{ width: welcomeWidth(width, height, fontScale), aspectRatio: 1.5, marginBottom: 28 }} />
+        style={{ width: portraitWidth, height: portraitWidth / 1.5, marginBottom: 28 }} />
       <Text accessibilityRole="header" style={[s.display, { textAlign: 'center', fontSize: 28 }]}>Welcome to PawSense</Text>
       <Text style={[s.copy, { textAlign: 'center', maxWidth: 260, marginTop: 8 }]}>Sign in to create and manage your pets’ profiles.</Text>
       <View style={{ flexDirection: 'row', gap: 32, marginTop: 32 }}>
