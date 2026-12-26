@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: PawSense production roles, private image repository and compute cluster
+Description: PawSense production IAM only
 Parameters:
   StateBucket:
     Type: String
@@ -15,25 +15,6 @@ Rules:
           - !Equals [!Ref 'AWS::Region', ap-south-1]
         AssertDescription: Use only the production account in Mumbai
 Resources:
-  Images:
-    Type: AWS::ECR::Repository
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      RepositoryName: pawsense-production/api
-      ImageTagMutability: IMMUTABLE
-      ImageScanningConfiguration: {ScanOnPush: true}
-  Logs:
-    Type: AWS::Logs::LogGroup
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      LogGroupName: /ecs/pawsense-production
-      RetentionInDays: 30
-  Cluster:
-    Type: AWS::ECS::Cluster
-    Properties:
-      ClusterName: pawsense-production
   Runtime:
     Type: AWS::IAM::Role
     Properties:
@@ -70,10 +51,10 @@ Resources:
                 Resource: '*'
               - Effect: Allow
                 Action: [ecr:BatchCheckLayerAvailability, ecr:GetDownloadUrlForLayer, ecr:BatchGetImage]
-                Resource: !GetAtt Images.Arn
+                Resource: !Sub 'arn:aws:ecr:ap-south-1:${AWS::AccountId}:repository/pawsense-production/api'
               - Effect: Allow
                 Action: [logs:CreateLogStream, logs:PutLogEvents]
-                Resource: !GetAtt Logs.Arn
+                Resource: !Sub 'arn:aws:logs:ap-south-1:${AWS::AccountId}:log-group:/ecs/pawsense-production:*'
   Deploy:
     Type: AWS::IAM::Role
     Properties:
@@ -101,7 +82,7 @@ Resources:
                   StringEquals: {'aws:RequestedRegion': ap-south-1}
               - Effect: Allow
                 Action: [ecr:BatchCheckLayerAvailability, ecr:CompleteLayerUpload, ecr:DescribeImages, ecr:InitiateLayerUpload, ecr:PutImage, ecr:UploadLayerPart, ecr:BatchGetImage]
-                Resource: !GetAtt Images.Arn
+                Resource: !Sub 'arn:aws:ecr:ap-south-1:${AWS::AccountId}:repository/pawsense-production/api'
               - Effect: Allow
                 Action: iam:PassRole
                 Resource: [!GetAtt Runtime.Arn, !GetAtt Execution.Arn]

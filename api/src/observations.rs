@@ -113,8 +113,8 @@ async fn observe(
     .await
     .map_err(|_| UNAVAILABLE)?
     .ok_or(INVALID)?;
-    let body = gateway(&species, frames).await.map_err(|_| UNAVAILABLE)?;
-    Ok(Json(read_response(&species, &body)))
+    let cue = gateway(&species, frames).await.map_err(|_| UNAVAILABLE)?;
+    Ok(Json(interpret(&species, &cue.cue)))
 }
 
 #[derive(Deserialize)]
@@ -123,21 +123,8 @@ struct Cue {
     cue: String,
 }
 
-fn read_response(species: &str, body: &Value) -> Reading {
-    let choice = &body["choices"][0];
-    let cue = choice["message"]["content"]
-        .as_str()
-        .filter(|_| choice["finish_reason"] == "stop" && choice["message"]["refusal"].is_null())
-        .and_then(|text| serde_json::from_str::<Cue>(text).ok());
-    interpret(species, cue.as_ref().map_or("", |v| v.cue.as_str()))
-}
-
-async fn gateway(species: &str, frames: Vec<String>) -> Result<Value, Box<dyn std::error::Error>> {
-    let url = reqwest::Url::parse(&var("PAWSENSE_TOKEN_URL")?)?;
-    if url.as_str() != "https://tesserix-platform-agents.auth.ap-south-1.amazoncognito.com/oauth2/token"
-    {
-        return Err("invalid identity endpoint".into());
-    }
+async fn gateway(species: &str, frames: Vec<String>) -> Result<Cue, Box<dyn std::error::Error>> {
+    let url = "https://tesserix-platform-agents.auth.ap-south-1.amazoncognito.com/oauth2/token";
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(19))
@@ -176,10 +163,7 @@ async fn gateway(species: &str, frames: Vec<String>) -> Result<Value, Box<dyn st
     if !output.status.success() {
         return Err("agent unavailable".into());
     }
-    let label: Cue = serde_json::from_slice(&output.stdout)?;
-    Ok(json!({"choices":[{"finish_reason":"stop","message":{
-        "content": json!({"cue":label.cue}).to_string()
-    }}]}))
+    Ok(serde_json::from_slice(&output.stdout)?)
 }
 
 #[cfg(test)]
@@ -200,13 +184,10 @@ mod tests {
 
     #[test]
     fn only_accept_a_complete_single_cue() {
-        let response = |text: &str| {
-            let body = json!({"choices":[{"message":{"content":text},"finish_reason":"stop"}]});
-            read_response("dog", &body).interpretation
-        };
-        assert!(response(r#"{"cue":"play_bow"}"#).contains("invitation"));
+        let valid = r#"{"cue":"play_bow"}"#;
+        assert_eq!(serde_json::from_str::<Cue>(valid).unwrap().cue, "play_bow");
         for text in ["invalid", "{}", r#"{"cue":"play_bow","diagnosis":"x"}"#] {
-            assert!(response(text).contains("Inconclusive"));
+            assert!(serde_json::from_str::<Cue>(text).is_err());
         }
     }
 

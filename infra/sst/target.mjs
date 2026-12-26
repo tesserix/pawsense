@@ -22,7 +22,6 @@ export function target(stage, account, env) {
       COGNITO_ISSUER: 'https://cognito-idp.ap-south-1.amazonaws.com/' + pool,
       COGNITO_CLIENT_ID: required('CLIENT_ID', /^[a-zA-Z0-9]+$/),
       BAO_ADDR: required('BAO_ADDR', /^https:\/\/[a-z0-9.-]+$/),
-      PAWSENSE_TOKEN_URL: required('TOKEN_URL', /^https:\/\/[a-z0-9.-]+\/oauth2\/token$/),
     },
   }
 }
