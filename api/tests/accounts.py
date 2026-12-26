@@ -120,6 +120,14 @@ try:
     request(alice, "POST", route=route, data={**invalid, "duration_ms": 5000, "consent": False}, expected=422)
     request(alice, "POST", route=route, data={**invalid, "duration_ms": 5000, "frames": ["invalid"]*6}, expected=422)
     request(alice, "POST", route=route, data={**invalid, "processing": "global"}, expected=422)
+    chat = "pets/" + bird["id"] + "/vet-chat"
+    turn = {"consent": True, "answers": [{"question":"start","text":"My bird looks tired"}]}
+    request(bob, "POST", route=chat, data=turn, expected=404)
+    for changes in ({"consent":False}, {"answers":[]}, {"photo":"invalid"}, {"species":"dog"}):
+        request(alice, "POST", route=chat, data={**turn, **changes}, expected=422)
+    request("", "POST", route="vets", data={"area":"Melbourne"}, expected=401)
+    for bad in ({}, {"lat":91,"lng":0}, {"area":" "}, {"lat":0,"lng":0,"area":"X"}):
+        request(alice, "POST", route="vets", data=bad, expected=422)
 finally:
     server.terminate()
     server.wait(timeout=10)

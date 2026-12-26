@@ -41,6 +41,10 @@ def secret(name):
 
 def configure():
     grant = secret("solo")
+    try:
+        os.environ["PAWSENSE_PLACES"] = secret("places")["key"]
+    except Exception:
+        print("Clinic search unavailable", file=sys.stderr)
     values = {
         "pawsense-database-url": database_url(os.environ["DB_HOST"], secret("database")),
         "pawsense-gateway-client": grant["client"],

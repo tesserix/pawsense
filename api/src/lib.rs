@@ -1,3 +1,4 @@
+mod care;
 mod observations;
 pub mod pets;
 use axum::{Json, Router, http::StatusCode, routing::get, routing::post};

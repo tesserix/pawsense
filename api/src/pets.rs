@@ -228,6 +228,7 @@ pub fn routes(state: Accounts) -> Router {
         .route("/v1/pets/{id}", put(save).delete(remove))
         .layer(tower_http::limit::RequestBodyLimitLayer::new(8192))
         .merge(crate::observations::routes())
+        .merge(crate::care::routes())
         .with_state(state)
 }
 

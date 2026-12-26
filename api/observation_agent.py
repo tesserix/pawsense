@@ -41,7 +41,7 @@ def unique_fields(pairs):
     return dict(pairs)
 
 
-def parse_cue(content):
+def parse_cue(content, output_type=Cue):
     """Accept only a complete response with evidence, never prose."""
     if isinstance(content, list):
         part, = content
@@ -54,7 +54,7 @@ def parse_cue(content):
     lines = text.splitlines()
     if lines[0] in ("```json", "```") and lines[-1] == "```":
         text = "\n".join(lines[1:-1]).strip()
-    return Cue.model_validate(json.loads(text, object_pairs_hook=unique_fields))
+    return output_type.model_validate(json.loads(text, object_pairs_hook=unique_fields))
 
 
 class ObservationFailure(Exception):
@@ -93,7 +93,8 @@ class SoloVision:
     name = "solo-agentgateway"
     capabilities = ModelCapabilities(vision=True, structured_output=True, context_window_tokens=32768)
 
-    def __init__(self, agent, frames, token, send, run_id):
+    def __init__(self, agent, frames, token, send, run_id, schema, text=None):
+        self.schema, self.text = schema, text
         self.run_id = run_id
         self.agent, self.frames, self.token, self.send = agent, frames, token, send
         self.used = False
@@ -101,7 +102,7 @@ class SoloVision:
 
     def count_tokens(self, messages):
         # Conservative admission estimate for text plus six bounded thumbnails.
-        return sum(len(m.model_dump_json().encode()) for m in messages) + 1024 * len(self.frames)
+        return sum(len(m.model_dump_json().encode()) for m in messages) + 1024 * len(self.frames) + len((self.text or "").encode())
 
     async def stream(self, request: ModelRequest):
         self.capabilities.require(Capability.STREAMING, provider=self.name, model=request.model)
@@ -126,9 +127,11 @@ class SoloVision:
                 ]},
             ],
             "response_format": {
-                "type": "json_schema", "json_schema": SKILLS[self.agent.metadata["species"]]["output"],
+                "type": "json_schema", "json_schema": self.schema,
             },
         }
+        if self.text:
+            body["messages"][1]["content"].insert(0, {"type":"text", "text":self.text})
         result = await self.send(body, headers)
         self.failure_code = 11
         choice, = result["choices"]
@@ -141,15 +144,12 @@ class SoloVision:
             raise ValueError("Incomplete observation")
         content = message.get("content")
         self.failure_code = 15 if not content else 16
-        cue = parse_cue(content)
+        cue = parse_cue(content, self.agent.output_type)
         self.failure_code = 17
         return ModelResponse(content=cue.model_dump_json())
 
 
-async def classify(species, frames, token, owner, send=post):
-    if len(frames) != 6 or not token:
-        raise ValueError("Missing frames or authorization")
-    declared = definition(species)
+async def run_skill(declared, schema, frames, token, owner, send, text=None):
     # Rust supplies the authenticated account ID and a fresh service grant.
     # The account stays inside ADK. Only the random run ID crosses into Solo.
     principal = Principal(
@@ -157,19 +157,28 @@ async def classify(species, frames, token, owner, send=post):
         scopes=frozenset({INVOKE}), method=AuthMethod.SERVICE_ACCOUNT,
     )
     run_id = str(uuid4())
-    provider = SoloVision(declared.agent, frames, token, send, run_id)
+    provider = SoloVision(declared.agent, frames, token, send, run_id, schema, text)
     try:
         with principal_scope(principal):
             run = await AgentRunner(provider=provider).run(
-                declared, "Review the approved stills.", tenant=principal.tenant, run_id=run_id,
+                declared, "Review the approved input.", tenant=principal.tenant, run_id=run_id,
             )
-        if not isinstance(run.output, Cue):
+        if not isinstance(run.output, declared.agent.output_type):
             raise RuntimeError("No validated result")
+        return run.output
     except Exception as error:
         raise ObservationFailure(provider.failure_code) from error
-    if run.output.cue not in SKILLS[species]["output"]["schema"]["properties"]["cue"]["enum"]:
+
+
+async def classify(species, frames, token, owner, send=post):
+    if len(frames) != 6 or not token:
+        raise ValueError("Missing frames or authorization")
+    declared = definition(species)
+    schema = SKILLS[species]["output"]
+    result = await run_skill(declared, schema, frames, token, owner, send)
+    if result.cue not in schema["schema"]["properties"]["cue"]["enum"]:
         raise ObservationFailure(18)
-    return run.output.cue
+    return result.cue
 
 
 if __name__ == "__main__":

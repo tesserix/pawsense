@@ -77,6 +77,7 @@ jobs:
         run: |
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f api/migrations/001_pets.sql -f api/migrations/002_usernames.sql
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -1 -f api/migrations/003_birds.sql -f api/migrations/003_birds.sql
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -1 -f api/migrations/004_care.sql -f api/migrations/004_care.sql
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f api/tests/isolation.sql
       - working-directory: api
         env:
@@ -104,6 +105,7 @@ jobs:
       - run: |
           pip install requests "$(sed -n 's/^RUN pip install --no-cache-dir "\(https:.*whl#sha256=.*\)"$/\1/p' api/Dockerfile)"
           PYTHONPATH=api python api/tests/agent_check.py
+          PYTHONPATH=api python api/tests/vet_check.py
   delivery:
     runs-on: ubuntu-latest
     steps:
@@ -118,3 +120,4 @@ jobs:
       - run: docker build --build-context locations=mobile/locations -t pawsense-check api
       - run: docker run --rm --network none --read-only --entrypoint python -e PYTHONPATH=/ -v "$PWD/api/tests:/tests:ro" pawsense-check -B /tests/startup_check.py
       - run: docker run --rm --network none --read-only --entrypoint python -e PYTHONPATH=/ -v "$PWD/api/tests:/tests:ro" pawsense-check -B /tests/agent_check.py
+      - run: docker run --rm --network none --read-only --entrypoint python -e PYTHONPATH=/ -v "$PWD/api/tests:/tests:ro" pawsense-check -B /tests/vet_check.py

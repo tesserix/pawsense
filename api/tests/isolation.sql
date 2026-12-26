@@ -1,4 +1,25 @@
 BEGIN;
+CREATE ROLE care_test NOLOGIN;
+GRANT SELECT,INSERT,UPDATE ON accounts TO care_test;
+SET LOCAL ROLE care_test;
+SET LOCAL app.owner = 'care-test';
+INSERT INTO accounts(first_name) VALUES ('Test');
+DO $$
+BEGIN
+  FOR i IN 1..24 LOOP
+    IF NOT reserve_care('chat') THEN RAISE EXCEPTION 'chat rejected'; END IF;
+  END LOOP;
+  IF reserve_care('chat') THEN RAISE EXCEPTION 'chat cap'; END IF;
+  FOR i IN 1..12 LOOP
+    IF NOT reserve_care('places') THEN RAISE EXCEPTION 'search rejected'; END IF;
+  END LOOP;
+  IF reserve_care('places') THEN RAISE EXCEPTION 'search cap'; END IF;
+  PERFORM set_config('app.owner','other',true);
+  IF reserve_care('places') THEN RAISE EXCEPTION 'wrong owner'; END IF;
+END $$;
+ROLLBACK;
+
+BEGIN;
 CREATE ROLE pawsense_test NOLOGIN;
 GRANT SELECT, INSERT, UPDATE, DELETE ON pets TO pawsense_test;
 SET LOCAL ROLE pawsense_test;
