@@ -19,7 +19,7 @@ client = "test-client"
 
 def token(**changes):
     claims = dict(sub=str(uuid.uuid4()), iss=issuer, client_id=client,
-                  token_use="access", exp=int(time.time()) + 300)
+                  token_use="access", scope="openid", exp=int(time.time()) + 300)
     return jwt.encode({**claims, **changes}, key, algorithm="RS256", headers={"kid": "ci"})
 
 
@@ -49,7 +49,7 @@ try:
             break
         except OSError:
             time.sleep(0.25)
-    for bad in ["", token(exp=1), token(client_id="other"), token(iss="other"), token(token_use="id")]:
+    for bad in ["", token(exp=1), token(scope="notopenid"), token(client_id="other"), token(iss="other"), token(token_use="id")]:
         request(bad, expected=401)
     alice, bob = token(), token()
     request(alice, route="account", expected=204)

@@ -96,7 +96,7 @@ async fn observe(
         .await
         .map_err(|_| UNAVAILABLE)?
         .ok_or(StatusCode::NOT_FOUND)?;
-    tx.commit().await.map_err(|_| UNAVAILABLE)?;
+    tx.rollback().await.map_err(|_| UNAVAILABLE)?;
     if !clip.consent || clip.processing != "india-v1" {
         return Err(INVALID);
     }
@@ -113,6 +113,15 @@ async fn observe(
     .await
     .map_err(|_| UNAVAILABLE)?
     .ok_or(INVALID)?;
+    let mut tx = owner.transaction(&state.pool).await?;
+    let reserved: bool = sqlx::query_scalar("SELECT reserve_observation()")
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|_| UNAVAILABLE)?;
+    if !reserved {
+        return Err(StatusCode::TOO_MANY_REQUESTS);
+    }
+    tx.commit().await.map_err(|_| UNAVAILABLE)?;
     let cue = gateway(&species, frames).await.map_err(|_| UNAVAILABLE)?;
     Ok(Json(interpret(&species, &cue.cue)))
 }

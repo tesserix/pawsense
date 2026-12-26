@@ -5,7 +5,8 @@ import sys
 from urllib.parse import urlsplit
 
 import boto3
-import hvac
+from urllib.parse import quote
+import re
 import requests
 
 
@@ -26,27 +27,29 @@ def runtime_env(read, keys):
     }
 
 
+def database_url(host, record):
+    if not re.fullmatch(r"pawsense-production[.][a-z0-9]+[.]ap-south-1[.]rds[.]amazonaws[.]com", host):
+        raise ValueError("Unexpected database endpoint")
+    password = quote(record["password"], safe="")
+    return f"postgresql://{record['username']}:{password}@{host}/pawsense?sslmode=verify-full&sslrootcert=/etc/rds.pem"
+
+
+def secret(name):
+    sm = boto3.client("secretsmanager", region_name="ap-south-1")
+    return json.loads(sm.get_secret_value(SecretId="pawsense/production/pawsense-" + name)["SecretString"])
+
+
 def configure():
-    creds = boto3.Session().get_credentials().get_frozen_credentials()
-    addr = os.environ["BAO_ADDR"]
-    client = hvac.Client(url=addr, timeout=5, allow_redirects=False)
-    client.auth.aws.iam_login(
-        creds.access_key, creds.secret_key, session_token=creds.token,
-        role="pawsense-production", header_value=urlsplit(addr).hostname,
-        region="ap-south-1",
-    )
-
-    def read(name):
-        result = client.secrets.kv.v2.read_secret_version(
-            mount_point="kv", path="production/pawsense/" + name,
-            raise_on_deleted_version=True,
-        )
-        return result["data"]["data"]["value"]
-
+    grant = secret("solo")
+    values = {
+        "pawsense-database-url": database_url(os.environ["DB_HOST"], secret("database")),
+        "pawsense-gateway-client": grant["client"],
+        "pawsense-gateway-secret": grant["secret"],
+    }
     response = requests.get(os.environ["COGNITO_ISSUER"] + "/.well-known/jwks.json",
                             timeout=5, allow_redirects=False)
     response.raise_for_status()
-    os.environ.update(runtime_env(read, response.json()))
+    os.environ.update(runtime_env(values.__getitem__, response.json()))
 
 
 if __name__ == "__main__":

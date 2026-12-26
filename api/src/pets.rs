@@ -23,6 +23,7 @@ pub struct Accounts {
 struct Claims {
     sub: Uuid,
     token_use: String,
+    scope: String,
     client_id: String,
 }
 
@@ -52,7 +53,10 @@ impl FromRequestParts<Accounts> for Owner {
         let claims = decode::<Claims>(token, &key, &rules)
             .map_err(|_| denied)?
             .claims;
-        if claims.token_use != "access" || claims.client_id != state.client {
+        if claims.token_use != "access"
+            || claims.client_id != state.client
+            || !claims.scope.split_whitespace().any(|scope| scope == "openid")
+        {
             return Err(denied);
         }
         Ok(Self(claims.sub))
@@ -63,7 +67,7 @@ const DB_ERROR: StatusCode = StatusCode::SERVICE_UNAVAILABLE;
 
 impl Owner {
     pub(crate) async fn transaction(
-        self,
+        &self,
         pool: &PgPool,
     ) -> Result<Transaction<'static, Postgres>, StatusCode> {
         let mut tx = pool.begin().await.map_err(|_| DB_ERROR)?;

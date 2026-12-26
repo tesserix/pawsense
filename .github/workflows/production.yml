@@ -1,5 +1,11 @@
 name: Release PawSense API
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      initialize:
+        description: Install the approved initial schema before deployment
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency: pawsense-production
@@ -11,11 +17,15 @@ jobs:
       actions: read
       contents: read
     steps:
-      - name: Require successful Verify workflow on this revision
+      - name: Require successful API and integration checks on this revision
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?branch=main&head_sha=$GITHUB_SHA&status=success&event=push" --jq '.total_count' | grep -Eq '^[1-9][0-9]*$'
+          set -euo pipefail
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?branch=main&head_sha=$GITHUB_SHA&event=push" --jq '.workflow_runs[0].id')
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" | jq -e '
+            [.jobs[] | select(.conclusion=="success") | .name] as $passed |
+            (["api","agent","isolation","delivery","data-template","mobile"] - $passed | length)==0'
   deploy:
     needs: verified
     environment: production
@@ -30,7 +40,7 @@ jobs:
       APP_SUBNETS: ${{ vars.APP_SUBNETS }}
       VPC_ID: ${{ vars.VPC_ID }}
       API_GROUP: ${{ vars.API_GROUP }}
-      BAO_ADDR: ${{ vars.BAO_ADDR }}
+      DB_HOST: ${{ vars.DB_HOST }}
       CLIENT_ID: ${{ vars.CLIENT_ID }}
       POOL_ID: ${{ vars.POOL_ID }}
       API_ORIGIN: ${{ vars.API_ORIGIN }}
@@ -49,7 +59,7 @@ jobs:
           role-to-assume: arn:aws:iam::${{ vars.PRODUCTION_ACCOUNT }}:role/pawsense-production-deploy
           role-session-name: pawsense-${{ github.run_id }}
           mask-aws-account-id: true
-      - name: Publish and deploy an immutable image
+      - name: Publish an immutable image
         working-directory: infra/sst
         run: |
           set -euo pipefail
@@ -62,7 +72,28 @@ jobs:
           docker tag pawsense-release "$registry/$repo:$tag"
           docker push "$registry/$repo:$tag"
           IMAGE_DIGEST=$(aws ecr describe-images --repository-name "$repo" --image-ids imageTag="$tag" --query 'imageDetails[0].imageDigest' --output text)
-          export IMAGE_DIGEST
+          echo "IMAGE_DIGEST=$IMAGE_DIGEST" >> "$GITHUB_ENV"
+          echo "MIGRATION_IMAGE=$registry/$repo@$IMAGE_DIGEST" >> "$GITHUB_ENV"
+      - if: inputs.initialize
+        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          unset-current-credentials: true
+          aws-region: ap-south-1
+          allowed-account-ids: ${{ vars.PRODUCTION_ACCOUNT }}
+          role-to-assume: arn:aws:iam::${{ vars.PRODUCTION_ACCOUNT }}:role/pawsense-production-provision
+      - if: inputs.initialize
+        run: bash infra/install-schema.sh
+      - if: inputs.initialize
+        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          unset-current-credentials: true
+          aws-region: ap-south-1
+          allowed-account-ids: ${{ vars.PRODUCTION_ACCOUNT }}
+          role-to-assume: arn:aws:iam::${{ vars.PRODUCTION_ACCOUNT }}:role/pawsense-production-deploy
+      - name: Deploy verified image
+        working-directory: infra/sst
+        run: |
+          set -euo pipefail
           npx --yes sst@4.17.2 deploy --stage production
           test "$(curl --max-time 10 -sS -o /dev/null -w '%{http_code}' "$API_ORIGIN/health")" = 204
           test "$(curl --max-time 10 -sS -o /dev/null -w '%{http_code}' "$API_ORIGIN/v1/pets")" = 401

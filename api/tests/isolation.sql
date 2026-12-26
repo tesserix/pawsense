@@ -23,3 +23,25 @@ BEGIN
   IF EXISTS (SELECT FROM pets) THEN RAISE EXCEPTION 'unset owner'; END IF;
 END $$;
 ROLLBACK;
+
+BEGIN;
+CREATE ROLE pawsense_quota_test NOLOGIN;
+GRANT SELECT,INSERT,UPDATE ON accounts TO pawsense_quota_test;
+SET LOCAL ROLE pawsense_quota_test;
+SET LOCAL app.owner = 'alice';
+INSERT INTO accounts(first_name) VALUES ('Alex');
+DO $$
+BEGIN
+  FOR i IN 1..6 LOOP
+    IF NOT reserve_observation() THEN RAISE EXCEPTION 'quota prematurely exhausted'; END IF;
+  END LOOP;
+  IF reserve_observation() THEN RAISE EXCEPTION 'exceeded account quota'; END IF;
+  PERFORM set_config('app.owner','bob',true);
+  IF reserve_observation() THEN RAISE EXCEPTION 'missing account accepted'; END IF;
+  INSERT INTO accounts(first_name) VALUES ('Lee');
+  IF NOT reserve_observation() THEN RAISE EXCEPTION 'quota leaked across accounts'; END IF;
+  PERFORM set_config('app.owner','alice',true);
+  UPDATE accounts SET observation_window = now() - interval '61 minutes';
+  IF NOT reserve_observation() THEN RAISE EXCEPTION 'quota did not reset'; END IF;
+END $$;
+ROLLBACK;

@@ -21,7 +21,7 @@ export function target(stage, account, env) {
     environment: {
       COGNITO_ISSUER: 'https://cognito-idp.ap-south-1.amazonaws.com/' + pool,
       COGNITO_CLIENT_ID: required('CLIENT_ID', /^[a-zA-Z0-9]+$/),
-      BAO_ADDR: required('BAO_ADDR', /^https:\/\/[a-z0-9.-]+$/),
+      DB_HOST: required('DB_HOST', /^pawsense-production[.][a-z0-9]+[.]ap-south-1[.]rds[.]amazonaws[.]com$/),
     },
   }
 }

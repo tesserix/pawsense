@@ -62,7 +62,7 @@ export default function SignIn({ enter }: { enter: (session: Session) => void })
       </View>
       <Text accessibilityRole="header" style={s.display}>Welcome to PawSense</Text>
       <Text style={[s.copy, { marginBottom: 16 }]}>Sign in to create and manage your pets’ profiles.</Text>
-      {(['SignInWithApple','Google'] as const).map(provider =>
+      {(['SignInWithApple','Google'] as const).filter(provider => demoMode || provider === 'Google' || process.env.EXPO_PUBLIC_APPLE_ENABLED === 'true').map(provider =>
         <ProviderButton key={provider} {...{ provider, enter, pending, setPending }} />)}
       <Text style={s.hint}>{demoMode ? 'Local test · Both buttons use demo accounts. No personal sign-in is required.' :
         configured ? 'You’ll return here after signing in.' : 'Sign-in is unavailable. Please try again later.'}</Text>

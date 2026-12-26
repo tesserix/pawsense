@@ -28,3 +28,20 @@ ALTER TABLE accounts FORCE ROW LEVEL SECURITY;
 CREATE POLICY own_account ON accounts
   USING (owner_id = nullif(current_setting('app.owner', true), ''))
   WITH CHECK (owner_id = nullif(current_setting('app.owner', true), ''));
+
+ALTER TABLE accounts
+  ADD COLUMN observation_window timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN observation_count smallint NOT NULL DEFAULT 0 CHECK (observation_count BETWEEN 0 AND 6);
+
+-- One atomic reservation per paid request. RLS binds the row to the verified owner.
+CREATE FUNCTION reserve_observation() RETURNS boolean LANGUAGE plpgsql SECURITY INVOKER AS $$
+BEGIN
+  UPDATE accounts SET
+    observation_count = CASE WHEN observation_window <= now() - interval '1 hour'
+      THEN 1 ELSE observation_count + 1 END,
+    observation_window = CASE WHEN observation_window <= now() - interval '1 hour'
+      THEN now() ELSE observation_window END
+    WHERE owner_id = current_setting('app.owner', true)
+      AND (observation_count < 6 OR observation_window <= now() - interval '1 hour');
+  RETURN FOUND;
+END $$;
