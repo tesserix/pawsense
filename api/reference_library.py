@@ -10,7 +10,7 @@ MAX_BYTES = 65000
 TERMS = {
     "medication": r"medicin|drug|medication|dose|antibiotic|tablet|pill",
     "urinary": r"urin|pee|litter",
-    "skin": r"itch|scratch|ear|rash|skin|fur",
+    "skin": r"itch|scratch|\bears?\b|rash|skin|fur",
     "digestive": r"vomit|diarr|stool|poop|nause",
     "feathers": r"feather|plucking|preen",
     "breathing": r"breath|wheez|cough",
@@ -54,6 +54,10 @@ def load_library():
 
 
 def select_entries(pack, species, topic):
+    if topic == "ear":
+        if species == "bird":
+            return []
+        topic = "skin"
     return [e for e in pack.get("entries", []) if species in e["species"] and topic in e["topics"]][:2]
 
 
@@ -64,6 +68,7 @@ def context(pack, species, text):
             if any(re.search(r"\b" + re.escape(name) + r"\b", text, re.I) for name in names):
                 return [{"topic":"medication", "review":category,
                          "note":"Check possible exposure urgently. Never recommend a dose."}]
+    text = re.sub(r"\bno (?:new )?(?:medicines?|medications?|drugs?)\b", "", text, flags=re.I)
     for topic, pattern in TERMS.items():
         if re.search(pattern, text, re.I):
             return [{"topic":topic, "note":e["note"], "clarify":e["question"]}

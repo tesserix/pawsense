@@ -4,11 +4,11 @@ from urllib.parse import urlsplit
 
 root = Path(__file__).resolve().parents[1]
 pack = json.loads((root / "references/library.json").read_text())
-contract = json.loads((root / "pawsense-vet.json").read_text())
+contract = json.loads((root / "pawsense-vet-v2.json").read_text())
 topics = contract["output"]["schema"]["properties"]["topic"]["enum"]
 assert pack["version"] == 1
 for species in ("dog","cat","bird"):
-    for topic in set(topics) - {"unrelated"}:
+    for topic in set(topics) - {"unrelated", "ear"}:
         entries = [e for e in pack["entries"] if species in e["species"] and topic in e["topics"]]
         if topic == "feathers" and species != "bird":
             assert not entries, "Feather guidance must be bird-only"
@@ -54,3 +54,8 @@ assert not select_entries(pack,"dog","feathers")
 assert not select_entries(pack,"bird","unrelated")
 assert context(pack,"cat","ate paracetamol")[0]["review"] == "human_exposure"
 assert context(pack,"dog","itchy ear")[0]["topic"] == "skin"
+
+assert "Miller" in select_entries(pack,"dog","ear")[0]["source"]
+assert not select_entries(pack,"bird","ear")
+assert context(pack,"dog","itchy ear, no new medicines")[0]["topic"] == "skin"
+assert not context(pack,"dog","two years old")

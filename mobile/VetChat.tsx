@@ -15,7 +15,7 @@ type Reply = {
   explanation: string, action: string, warning: string, discussion: string
 }
 type Turn = { question: string, prompt: string, text: string }
-const reminder = 'AI guidance only. Confirm with your veterinarian. Never start, stop or change medicine without their approval.'
+const reminder = 'AI guidance only. Confirm care and medication with your vet.'
 const titles = { emergency:'Call an emergency vet now', same_day:'Contact a vet today', appointment:'Arrange a vet appointment' }
 
 async function choosePhoto() {
@@ -76,8 +76,7 @@ export default function VetChat({ pet, back, post }: {pet: Pet, back: () => void
   if (directory) return <Vets post={post} urgent={immediate} back={() => find(false)} />
   return <Page title="Vet AI" back={back} follow>
     <Text style={s.name}>{pet.name} · {pet.species}</Text>
-    <Text style={s.hint}>{reminder}</Text>
-    <Text style={s.error}>{emergencyAdvice(pet.species)}</Text>
+    {!done && !urgent && <Text style={s.error}>{emergencyAdvice(pet.species)}</Text>}
     <Button label="Vets near me" variant="secondary" onPress={() => find(true)} />
     {turns.map((turn,index) => <View key={index} style={{gap:8}}>
       <Text style={s.copy}>{turn.prompt}</Text>
@@ -92,6 +91,7 @@ export default function VetChat({ pet, back, post }: {pet: Pet, back: () => void
     </> : <>
       {answer && (done || answer.urgency !== 'appointment') && <Text accessibilityRole="alert" style={s.heading}>{titles[answer.urgency]}</Text>}
       {done && answer ? <>
+        {answer.urgency !== 'emergency' && <Text style={s.name}>What could explain the signs</Text>}
         <Text style={s.copy}>{answer.explanation}</Text>
         <Text style={s.name}>What to do next</Text>
         <Text style={s.copy}>{answer.action}</Text>
@@ -101,6 +101,7 @@ export default function VetChat({ pet, back, post }: {pet: Pet, back: () => void
         <Button label={answer.urgency === 'emergency' ? 'Find emergency vets' : 'Find a vet'} onPress={() => find(true)} />
         <Button label="Share with your vet" variant="secondary" onPress={() => Share.share({ message:summary })} />
       </> : <>
+        {answer && answer.urgency === 'same_day' && <Text style={s.copy}>{answer.action}</Text>}
         <Text style={s.name}>{prompt}</Text>
         <Text style={s.hint}>Send shares this chat, species and any attached photo with AI. Avoid personal details. Leaving clears the chat.</Text>
         <View style={{flexDirection:'row',alignItems:'center',gap:8}}>

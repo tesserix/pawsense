@@ -15,7 +15,7 @@ RUN pip install --no-cache-dir "https://github.com/tesserix/agent-development-ki
 COPY observation_agent.py /observation_agent.py
 COPY --from=build /tmp/library.sha256 /library.sha256
 COPY reference_library.py /reference_library.py
-COPY vet_agent.py pawsense-vet.json migrations/004_care.sql /
+COPY vet_agent.py clinical_signs.py pawsense-vet-v2.json migrations/004_care.sql /
 COPY pawsense-v2.json migrations/003_birds.sql /
 COPY startup.py /startup.py
 COPY migrate.py migrations/001_pets.sql migrations/002_usernames.sql /
