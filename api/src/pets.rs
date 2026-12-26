@@ -266,10 +266,12 @@ async fn setup(
     .bind(username)
     .execute(&mut *tx)
     .await
-    .map_err(|err| match err.as_database_error().and_then(|e| e.constraint()) {
-        Some("accounts_username_unique") => StatusCode::CONFLICT,
-        _ => DB_ERROR,
-    })?;
+    .map_err(
+        |err| match err.as_database_error().and_then(|e| e.constraint()) {
+            Some("accounts_username_unique") => StatusCode::CONFLICT,
+            _ => DB_ERROR,
+        },
+    )?;
     tx.commit().await.map_err(|_| DB_ERROR)?;
     Ok(Json(Account {
         username: username.to_owned(),

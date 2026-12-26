@@ -49,7 +49,7 @@ export default function ProfilePicker({ label, value, options, select, custom = 
                 <Text style={[s.label, { color: c.coral.pressed }]}>Use “{term}”</Text>
               </Pressable>}
           </>}
-          ListEmptyComponent={custom ? null : <Text style={[s.hint, { marginTop: 20 }]}>No matches. Try another spelling.</Text>}
+          ListEmptyComponent={custom ? undefined : <Text style={[s.hint, { marginTop: 20 }]}>No matches. Try another spelling.</Text>}
           renderItem={({ item }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: item === value }}
             onPress={() => choose(item)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingVertical: 10, borderBottomWidth: 0.5, borderColor: c.hairline }}>
             <Text style={[s.copy, { flex: 1, color: c.charcoal.DEFAULT }]}>{item}</Text>
