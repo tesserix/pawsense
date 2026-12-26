@@ -33,9 +33,11 @@ def request(bearer, method="GET", suffix="", data=None, expected=200, route="pet
     )
     try:
         with urllib.request.urlopen(req, timeout=5) as res:
-            assert res.status == (200 if expected == "claim" else expected), (res.status, expected)
+            assert res.status == (200 if expected in ("claim", "first") else expected), (res.status, expected)
             return json.loads(res.read() or "null")
     except urllib.error.HTTPError as exc:
+        if expected == "first" and exc.code == 403:
+            return None
         if expected == "claim" and exc.code == 409:
             return "taken"
         assert exc.code == expected, (exc.code, expected)
@@ -67,7 +69,7 @@ try:
     claim(bob, "sammy", 409)
     assert request(bob, route="account", expected=204) is None
     claim(bob, "Lee_2")
-    claim(bob, " SAMMY ", 409)
+    claim(bob, "Lee_3", 403)
     assert request(bob, route="account") == {"username": "Lee_2"}
     assert request(alice, route="account") == {"username": "Sammy"}
     with ThreadPoolExecutor(max_workers=2) as workers:
@@ -83,8 +85,17 @@ try:
     request(alice, "POST", data={**cat, "photo": "file:///private"}, expected=422)
     first = request(alice, "POST", data=dog)
     assert all(first[k] == v for k, v in dog.items())
-    claim(alice, "Sammy_2")
-    claim(bob, "Sammy")
+    claim(alice, "Sammy_2", 403)
+    claim(alice, "sammy", 403)
+    assert request(alice, route="account") == {"username": "Sammy"}
+    claim(token(), "Sammy", 409)
+    same_owner = token()
+    def attempt(name):
+        return claim(same_owner, name, "first")
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        competing = list(workers.map(attempt, ["PawsOne", "PawsTwo"]))
+    assert competing.count(None) == 1
+    assert request(same_owner, route="account") in competing
     assert request(alice) == [first]
     second = request(alice, "POST", data=cat)
     assert all(second[k] == v for k, v in cat.items())

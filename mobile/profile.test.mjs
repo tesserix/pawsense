@@ -6,7 +6,9 @@ test('usernames ignore outer spaces and case when checking other owners', () => 
   for (const name of ['ab', '_sammy', 'Sam my', 'Sam!', 'x'.repeat(25)]) assert.equal(validUsername(name), false)
   assert.ok(validUsername(' Sammy_1 '))
   const owners = new Map([['Google', { username: 'Sammy' }]])
-  assert.equal(availableInDemo(owners, 'Google', 'SAMMY'), true)
+  assert.equal(availableInDemo(owners, 'Google', 'Sammy'), true)
+  assert.equal(availableInDemo(owners, 'Google', 'SAMMY'), false)
+  assert.equal(availableInDemo(owners, 'Google', 'new_name'), false)
   assert.equal(availableInDemo(owners, 'SignInWithApple', ' sammy '), false)
 })
 

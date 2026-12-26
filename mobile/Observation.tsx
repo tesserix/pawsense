@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Image, Share, Text, View } from 'react-native'
+import { ActivityIndicator, Image, Share, Text, View } from 'react-native'
 import { launchImageLibraryAsync } from 'expo-image-picker'
 import { createVideoPlayer } from 'expo-video'
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator'
 import { File } from 'expo-file-system'
 import { Button, Page, s } from './ui'
-import { times } from './video'
+import { progressLabel, times } from './video'
 
 type Clip = { frames: string[], duration_ms: number }
 type Result = { observation: string, interpretation: string, alternative: string, next_step: string }
@@ -45,10 +45,12 @@ export default function Observation({ name, back, analyze }: {
 }) {
   const [clip, choose] = useState<Clip>()
   const [result, show] = useState<Result>()
-  const [busy, wait] = useState(false)
+  const [step, wait] = useState<'preview' | 'analysis'>()
+  const busy = !!step
   const [problem, fail] = useState('')
   async function run(send: boolean) {
-    wait(true)
+    if (step) return
+    wait(send ? 'analysis' : 'preview')
     fail('')
     try {
       if (send && analyze && clip) {
@@ -62,21 +64,26 @@ export default function Observation({ name, back, analyze }: {
     } catch {
       fail(send ? 'Analysis unavailable. No conclusion was drawn. Try again later.' :
         'Choose a readable video up to 30 seconds. Make sure the pet is clearly visible.')
-    } finally { wait(false) }
+    } finally { wait(undefined) }
   }
   const summary = result && [result.observation, result.interpretation, result.alternative, result.next_step,
     'Visual clues only. This cannot establish intent or diagnose illness.'].join('\n\n')
   return <Page title="Body language" back={busy ? undefined : back}>
     <Text style={s.heading}>What is {name} doing?</Text>
-    <Text style={s.copy}>Pick a video up to 30 seconds showing the whole pet. Avoid people and personal details. Review six stills before sending anything.</Text>
+    {!clip && !result && !step && <Text style={s.copy}>Choose a video up to 30 seconds. Keep your whole pet in view and avoid people or personal details.</Text>}
     {clip && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
       {clip.frames.map((frame,i) => <Image resizeMode="contain" key={i} accessibilityLabel={'Moment ' + (i+1)}
         source={{ uri: 'data:image/jpeg;base64,' + frame }} style={{ width: '32%', height: 100, backgroundColor: '#eee', borderRadius: 8 }} />)}
     </View>}
     {!!problem && <Text style={s.error}>{problem}</Text>}
-    {clip && (analyze ? <>
-      <Text style={s.copy}>PawSense sends these six images and species through Tesserix to Google Vertex AI in Mumbai. If unavailable, AWS Bedrock may process them in Mumbai or Hyderabad, India. Your original video and audio stay here. A few frames can miss important cues.</Text>
-      <Button label="I agree · Analyze frames" loading={busy} onPress={() => run(true)} />
+    {step && <View accessibilityRole="progressbar" accessibilityLiveRegion="polite" accessibilityLabel={progressLabel(step)}
+      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 44, gap: 8 }}>
+      <ActivityIndicator size="small" />
+      <Text style={s.name}>{progressLabel(step)}</Text>
+    </View>}
+    {clip && !step && (analyze ? <>
+      <Text style={s.hint}>Only these six images and your pet’s species are sent for analysis.</Text>
+      <Button label="Analyze" onPress={() => run(true)} />
     </> : <Text style={s.copy}>Local preview only. No frames were sent. AI requires a connected account.</Text>)}
     {summary && result && <>
       <Text style={s.heading}>Visible cues</Text><Text style={s.copy}>{result.observation}</Text>
@@ -85,8 +92,8 @@ export default function Observation({ name, back, analyze }: {
       <Text style={s.hint}>Visual clues only. This cannot establish intent or diagnose illness.</Text>
       <Button label="Share summary" onPress={() => Share.share({ message: summary })} />
     </>}
-    <Button variant={clip || result ? 'secondary' : 'primary'} label={clip || result ? 'Choose another clip' : 'Choose video'}
-      disabled={busy} onPress={() => run(false)} />
-    {clip && <Button label="Discard frames" variant="ghost" disabled={busy} onPress={() => choose(undefined)} />}
+    {!busy && <Button variant={clip || result ? 'secondary' : 'primary'} label={clip || result ? 'Choose another clip' : 'Choose video'}
+      onPress={() => run(false)} />}
+    {clip && !busy && <Button label="Discard frames" variant="ghost" onPress={() => { choose(undefined); fail('') }} />}
   </Page>
 }

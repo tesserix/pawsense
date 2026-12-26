@@ -5,6 +5,8 @@ export function validUsername(value: string) {
 }
 
 export function availableInDemo(owners: ReadonlyMap<string, { username: string }>, owner: string, value: string) {
+  const saved = owners.get(owner)
+  if (saved) return saved.username === value.trim()
   return !Array.from(owners).some(([id, account]) =>
     id !== owner && account.username.toLowerCase() === value.trim().toLowerCase())
 }

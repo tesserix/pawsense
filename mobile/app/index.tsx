@@ -54,7 +54,6 @@ export default function Home() {
 function Profiles({ token, owner, provider, exit }: Session & { exit: () => void }) {
   const demo = demoMode ? demos.get(provider) : undefined
   const [username, identify] = useState(demo?.username ?? '')
-  const [editing, setEditing] = useState(false)
   const drafts = deviceDrafts(owner)
   const [name, type] = useState(() => drafts.read<string>('username') ?? '')
   const [stored, savedDraft] = useState(true)
@@ -87,6 +86,7 @@ function Profiles({ token, owner, provider, exit }: Session & { exit: () => void
       throw error
     }
     if (response.status === 401) exit()
+    if (path === 'account' && method === 'PUT' && response.status === 403) return null
     if (path === 'account' && response.status === 409) throw Error(taken)
     if (!response.ok) throw Error()
     return response.status === 204 ? null : response.json()
@@ -118,7 +118,7 @@ function Profiles({ token, owner, provider, exit }: Session & { exit: () => void
 
   async function createAccount() {
     const next = name.trim()
-    if (!validUsername(next)) return
+    if (username || !validUsername(next)) return
     if (demoMode) {
       if (!availableInDemo(demos, provider, next)) throw Error(taken)
       demos.set(provider, { username: next, pets })
@@ -126,11 +126,10 @@ function Profiles({ token, owner, provider, exit }: Session & { exit: () => void
       await request('account', 'PUT', { username: next })
     }
     if (!drafts.clear('username')) Alert.alert('Username saved', 'Could not clear the local draft.')
-    if (!demoMode && !username) {
+    if (!demoMode) {
       return load()
     }
     identify(next)
-    setEditing(false)
     if (!pets.length) edit(blank)
   }
 
@@ -164,18 +163,18 @@ function Profiles({ token, owner, provider, exit }: Session & { exit: () => void
   if (selected && community && localCommunity) return <CommunityScreen data={localCommunity}
     owner={provider} pet={selected} back={() => connect(false)} />
   if (selected && recording) return <Recorder pet={selected.name} back={() => record(false)} />
-  if (!username || editing) return <Page title={editing ? "Edit account" : "Set up account"} back={busy ? undefined : editing ? () => setEditing(false) : exit}>
+  if (!username) return <Page title="Set up account" back={busy ? undefined : exit}>
     {busy ? <Text style={s.copy}>Loading account…</Text> : <>
       <Text style={s.heading}>Choose a unique username</Text>
       <Field label="Username" placeholder="Sammy" value={name} change={changeName} limit={24} autoCapitalize="none" />
-      <Text style={s.hint}>Use 3–24 letters, numbers or underscores. Start with a letter or number. Uppercase and lowercase count as the same username.</Text>
+      <Text style={s.hint}>Use 3–24 letters, numbers or underscores. Start with a letter or number. You can’t change your username after saving.</Text>
       {!stored ? <Text style={s.error}>Draft couldn’t be saved on this device.</Text> :
         !!name && name !== username && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={s.hint}>Draft saved on this device</Text>
           <Button variant="ghost" label="Discard" onPress={() => { changeName(''); type(username) }} />
         </View>}
       {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-      <Button label={editing ? "Save changes" : "Continue"} disabled={!validUsername(name)} onPress={() => run(createAccount)} />
+      <Button label="Continue" disabled={!validUsername(name)} onPress={() => run(createAccount)} />
       {!!error && error !== taken && <Button label="Retry loading account" variant="ghost" onPress={() => run(load)} />}
     </>}
   </Page>
@@ -190,7 +189,6 @@ function Profiles({ token, owner, provider, exit }: Session & { exit: () => void
   const pending = {
     add: !!drafts.read('new'),
     edit: !!drafts.read(petFormKey(selected.id)),
-    account: !!drafts.read('username'),
   }
   return <Dashboard pending={pending} {...{ username, provider, pets, select, exit }} pet={selected}
     observe={() => observe(true)}
@@ -198,5 +196,5 @@ function Profiles({ token, owner, provider, exit }: Session & { exit: () => void
       pets={pets} select={select} community={() => connect(true)} />}
     community={localCommunity ? () => connect(true) : undefined}
     add={() => { fail(''); edit(blank) }} edit={() => { fail(''); edit(selected) }} record={() => record(true)}
-    account={() => { type(drafts.read<string>('username') ?? username); fail(''); setEditing(true) }} />
+    />
 }

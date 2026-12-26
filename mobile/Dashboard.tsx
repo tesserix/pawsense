@@ -25,9 +25,9 @@ function Tile({ icon: Icon, label, onPress }: { icon: LucideIcon, label: string,
   </Pressable>
 }
 
-export default function Dashboard({ pending, username, provider, pets, pet, select, edit, add, record, exit, account, community, feed, observe }: {
-  pending: { add: boolean, edit: boolean, account: boolean }, username: string, provider: string, pets: Pet[], pet: Pet, select: (p: Pet) => void, edit: () => void,
-  add: () => void, record: () => void, exit: () => void, account: () => void, observe: () => void, community?: () => void, feed?: ReactNode
+export default function Dashboard({ pending, username, provider, pets, pet, select, edit, add, record, exit, community, feed, observe }: {
+  pending: { add: boolean, edit: boolean }, username: string, provider: string, pets: Pet[], pet: Pet, select: (p: Pet) => void, edit: () => void,
+  add: () => void, record: () => void, exit: () => void, observe: () => void, community?: () => void, feed?: ReactNode
 }) {
   const [tab, switchTab] = useState<typeof tabs[number] | 'Story'>(feed ? 'Home' : 'Profile')
   const inset = useSafeAreaInsets()
@@ -63,21 +63,19 @@ export default function Dashboard({ pending, username, provider, pets, pet, sele
   return <SafeAreaView edges={['top','left','right']} style={s.page}>
     <ScrollView keyboardShouldPersistTaps="handled" key={tab} contentContainerStyle={{ paddingBottom: inset.bottom + 74 }}>
       {tab === 'Home' && feed ? feed : tab === 'Profile' ? <>
-        <Pressable accessibilityRole="button" onPress={account} style={d.header}>
+        <View style={d.header}>
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={d.display}>@{username}</Text>
             <Text style={[s.hint, { fontSize: 13 }]}>{provider === 'Google' ? 'Google' : 'Apple'} account · {pets.length} {pets.length === 1 ? 'pet' : 'pets'}</Text>
           </View>
           <View style={d.avatar}><Text style={s.heading}>{Array.from(username)[0]?.toUpperCase()}</Text></View>
-          <ChevronRight size={19} color={soft} />
-        </Pressable>
+        </View>
         {tiles}
         {card}
         <Text style={d.section}>My pets</Text>{petList}
         <Row icon={Video} label="Body language" onPress={observe} />
         {community && <Row icon={Users} label="Community" onPress={community} />}
         <Text style={d.section}>Account</Text>
-        <Row icon={UserRound} label={pending.account ? 'Resume username draft' : 'Edit account'} onPress={account} />
         <Row icon={ShieldCheck} label="Privacy" onPress={() => Alert.alert('Privacy',
           (feed ? 'Demo profiles stay in memory until the app reloads. ' : 'Your account stores your username and pet profiles. ') +
           'Profile photos stay on this device. Body language analysis sends six stills only after consent. The microphone test discards the clip after recording. No training or sound analysis is enabled.')} />

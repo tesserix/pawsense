@@ -259,9 +259,10 @@ async fn setup(
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
     let mut tx = owner.transaction(&s.pool).await?;
-    sqlx::query(
+    let claim = sqlx::query(
         "INSERT INTO accounts(username) VALUES ($1)
-         ON CONFLICT (owner_id) DO UPDATE SET username = excluded.username",
+         ON CONFLICT (owner_id) DO UPDATE SET username = excluded.username
+         WHERE accounts.username IS NULL OR accounts.username = excluded.username",
     )
     .bind(username)
     .execute(&mut *tx)
@@ -272,6 +273,9 @@ async fn setup(
             _ => DB_ERROR,
         },
     )?;
+    if claim.rows_affected() == 0 {
+        return Err(StatusCode::FORBIDDEN);
+    }
     tx.commit().await.map_err(|_| DB_ERROR)?;
     Ok(Json(Account {
         username: username.to_owned(),
