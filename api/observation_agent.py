@@ -9,7 +9,7 @@ import requests
 from pydantic import BaseModel, ConfigDict
 from tesserix_adk import Agent, AgentRunner
 from tesserix_adk.core import (
-    AgentDefinition, BudgetLimits, ModelCapabilities, ModelRequest, ModelResponse, Owner,
+    AgentDefinition, BudgetLimits, Capability, ModelCapabilities, ModelRequest, ModelResponse, Owner,
 )
 
 PRODUCT = "pawsense"
@@ -53,6 +53,14 @@ class SoloVision:
     def __init__(self, agent, frames, token, send):
         self.agent, self.frames, self.token, self.send = agent, frames, token, send
         self.used = False
+
+    def count_tokens(self, messages):
+        # Conservative admission estimate for text plus six bounded thumbnails.
+        return sum(len(m.model_dump_json().encode()) for m in messages) + 1024 * len(self.frames)
+
+    async def stream(self, request: ModelRequest):
+        self.capabilities.require(Capability.STREAMING, provider=self.name, model=request.model)
+        raise RuntimeError("Streaming is disabled")
 
     async def complete(self, request: ModelRequest) -> ModelResponse:
         if self.used or request.model != self.agent.model or request.tools:

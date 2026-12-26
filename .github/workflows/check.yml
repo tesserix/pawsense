@@ -85,6 +85,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: pipx run cfn-lint infra/*.yaml -r ap-south-1
+  agent:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: |
+          pip install requests "$(sed -n 's/^RUN pip install --no-cache-dir "\(https:.*whl#sha256=.*\)"$/\1/p' api/Dockerfile)"
+          PYTHONPATH=api python api/tests/agent_check.py
   delivery:
     runs-on: ubuntu-latest
     steps:
