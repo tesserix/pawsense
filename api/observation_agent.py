@@ -41,6 +41,19 @@ def unique_fields(pairs):
     return dict(pairs)
 
 
+def veterinary_payload(content):
+    """Discard one complete Solo reasoning prefix. Never extract arbitrary JSON."""
+    if not isinstance(content, str):
+        return content
+    text = content.strip()
+    opening, closing = "<reasoning>", "</reasoning>"
+    if not text.startswith(opening):
+        return content
+    if text.count(opening) != 1 or text.count(closing) != 1:
+        raise ValueError("Invalid veterinary envelope")
+    return text.partition(closing)[2].strip()
+
+
 def parse_cue(content, output_type=Cue):
     """Accept only a complete response with evidence, never prose."""
     if isinstance(content, list):
@@ -144,6 +157,8 @@ class SoloVision:
             raise ValueError("Incomplete observation")
         content = message.get("content")
         self.failure_code = 15 if not content else 16
+        if self.agent.name == "pawsense-vet-intake" and self.agent.version == "2.0.0":
+            content = veterinary_payload(content)
         cue = parse_cue(content, self.agent.output_type)
         self.failure_code = 17
         return ModelResponse(content=cue.model_dump_json())

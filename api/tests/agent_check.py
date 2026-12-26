@@ -60,7 +60,7 @@ async def main():
         assert await reply(species, '{"cue":"unknown","frames":[]}') == "unknown"
     valid = '{"cue":"grooming","frames":[1,2]}'
     for args in [
-        (valid, "length"), (valid, "stop", "blocked"), (valid, "content_filter"),
+        ("<reasoning>hidden</reasoning>" + valid,), (valid, "length"), (valid, "stop", "blocked"), (valid, "content_filter"),
         ("unknown",), (None,), ("invalid",), ('{"cue":"rolling","frames":[1,2]}',),
         ('{"cue":"unknown","cue":"grooming","frames":[1,2]}',),
         ('{"cue":"grooming","frames":[1,2],"drug":"x"}',),

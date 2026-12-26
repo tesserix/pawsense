@@ -2,6 +2,7 @@ import asyncio
 import json
 from uuid import uuid4
 from vet_agent import consult, guidance, Decision
+from observation_agent import ObservationFailure
 
 
 async def check():
@@ -73,6 +74,26 @@ async def check():
     assert final["sources"][0]["source"] == "AAHA"
     assert "swab" not in assess("Scratching left ear, no smell",[("otitis","Scratching")])["explanation"]
     assert "otoscope" in assess("Scratching his ear", [], topic="skin")["action"]
+    async def wrapped(prefix, suffix="", refusal=None):
+        async def respond(body, headers):
+            envelope = await ear_reply(body, headers)
+            message = envelope["choices"][0]["message"]
+            message["content"] = prefix + message["content"] + suffix
+            message["refusal"] = refusal
+            return envelope
+        return await consult("dog", turns, [], owner, token, respond, pack)
+
+    block = '  <reasoning>synthetic private content\n{"topic":"other"}</reasoning>\n'
+    assert await wrapped(block) == final
+    for args in [(block + block,), ("<reasoning>unfinished",), ("prefix" + block,),
+                 (block, " extra"), (block, "", "blocked"), (block + "{}",),
+                 ("<reasoning><reasoning>nested</reasoning>",)]:
+        try:
+            await wrapped(*args)
+        except ObservationFailure as failure:
+            assert failure.code in (12,16)
+        else:
+            raise AssertionError("accepted unsafe veterinary envelope")
     for extra in [{"possibilities":[{"cause":"prescribe","evidence":"itch"}]},
                   {"possibilities":[{"cause":"mites","evidence":"itch"}]*4},{"dose":"2"}, {"topic":"give pills"}, {"question":"prescribe"}]:
         try:
