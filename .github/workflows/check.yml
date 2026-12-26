@@ -98,3 +98,4 @@ jobs:
       - run: npx --yes esbuild@0.25.12 infra/sst/sst.config.ts --bundle --platform=node --outfile=/tmp/stack.js
       - run: docker build -t pawsense-check api
       - run: docker run --rm --network none --read-only --entrypoint python -e PYTHONPATH=/ -v "$PWD/api/tests:/tests:ro" pawsense-check -B /tests/startup_check.py
+      - run: docker run --rm --network none --read-only --entrypoint python -e PYTHONPATH=/ -v "$PWD/api/tests:/tests:ro" pawsense-check -B /tests/agent_check.py

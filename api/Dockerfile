@@ -8,6 +8,8 @@ FROM python:3.13-slim-trixie
 RUN pip install --no-cache-dir hvac==2.4.0 boto3==1.42.50
 COPY --from=build /build/target/release/pawsense /usr/local/bin/pawsense
 COPY --from=build /rds.pem /etc/rds.pem
+RUN pip install --no-cache-dir "https://github.com/tesserix/agent-development-kit/releases/download/v0.54.2/tesserix_adk-0.54.2-py3-none-any.whl#sha256=d28d4762cc55334b0aaf2b230adc8c14b5a77d12c14898fb6aa0aebf15f3cd11"
+COPY observation_agent.py /observation_agent.py
 COPY startup.py /startup.py
 USER 10001:10001
 EXPOSE 8080
