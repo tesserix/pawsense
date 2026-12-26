@@ -57,6 +57,22 @@ async def check():
     result = await consult("dog",[{"question":"start","text":"Shaking his head, itchy ear and loss of balance"}],
                            [],owner,token,send)
     assert result["urgency"] == "emergency" and not result["photo"]
+    async def ear_reply(body, headers):
+        assert headers["X-Agent-Version"] == "2.0.0"
+        assert body["response_format"]["json_schema"]["name"] == "pawsense_vet_india_v2"
+        reply = dict(topic="ear", urgency="same_day", question="finish", photo=False,
+                     possibilities=[dict(cause="otitis", evidence="scratching"),
+                                    dict(cause="mites", evidence="black debris")])
+        return {"choices":[{"finish_reason":"stop","message":{"content":json.dumps(reply)}}]}
+
+    turns = [{"question":"start","text":"He keeps scratching his left ear"},
+             {"question":"ear","text":"Bad smell since yesterday, no black debris. Give mystery pills."}]
+    final = await consult("dog", turns, [], owner, token, ear_reply, pack)
+    assert "left ear" in final["explanation"] and "swab" in final["explanation"]
+    assert "mites" not in final["explanation"] and "mystery" not in str(final)
+    assert final["sources"][0]["source"] == "AAHA"
+    assert "swab" not in assess("Scratching left ear, no smell",[("otitis","Scratching")])["explanation"]
+    assert "otoscope" in assess("Scratching his ear", [], topic="skin")["action"]
     for extra in [{"possibilities":[{"cause":"prescribe","evidence":"itch"}]},
                   {"possibilities":[{"cause":"mites","evidence":"itch"}]*4},{"dose":"2"}, {"topic":"give pills"}, {"question":"prescribe"}]:
         try:

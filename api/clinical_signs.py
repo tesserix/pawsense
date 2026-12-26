@@ -53,6 +53,26 @@ def explanations(decision, species, answers):
             continue
         for pattern, message in links:
             if supported(pattern, item.evidence, answers):
+                # A short model quote may omit a more informative sign from a later turn.
+                if item.cause == "otitis":
+                    message = next(copy for signs, copy in links if supported(signs, "", answers))
                 found.setdefault(item.cause, message)
                 break
     return found
+
+
+def ear_summary(answers):
+    """Use fixed sign descriptions, never interpolate text supplied by an owner."""
+    sides = [side for side in ("left", "right") if supported(r"\b" + side + r" ear\b", "", answers)]
+    location = "the ear"
+    if len(sides) == 2 or supported(r"\bboth ears\b", "", answers):
+        location = "both ears"
+    elif sides:
+        location = "the " + sides[0] + " ear"
+    signs = [label for pattern, label in (
+        (r"\bscratch", "scratching"), (r"\bshak\w* (?:his |her |its |the )?head|head shaking", "head shaking"),
+        (r"\bsmell|\bodou?r", "odour"), (r"\bdischarge", "discharge"),
+        (r"\bredness", "redness")) if supported(pattern, "", answers)]
+    if not signs:
+        return ""
+    return "You described " + " and ".join(signs[:2]) + " affecting " + location + ". "

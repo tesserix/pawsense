@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from reference_library import context, select_entries
 
-from clinical_signs import explanations, supported
+from clinical_signs import ear_summary, explanations, supported
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 from observation_agent import (
     Agent, AgentDefinition, BudgetLimits, Owner, PRODUCT, INVOKE, SKILLS,
@@ -105,11 +105,13 @@ def guidance(decision, species, answers, has_photo):
     topic, urgency, question = decision.topic, decision.urgency, decision.question
     if topic == "feathers" and species != "bird":
         topic = "other"
+    if topic == "skin" and species != "bird" and supported(r"\bears?\b", "", answers):
+        topic = "ear"
     if topic == "ear" and species == "bird":
         topic, question = "other", "finish"
     if topic == "ear" and question == "skin":
         question = "ear"
-    reasons = explanations(decision, species, answers)
+    reasons = explanations(decision, species, answers) if topic == decision.topic else {}
     if topic in ("toxin", "breathing") or reasons.keys() & {"obstruction", "urinary_blockage"}:
         urgency = "emergency"
     elif urgency == "appointment" and (topic not in ("skin","behaviour","unrelated") or species == "bird"):
@@ -121,6 +123,8 @@ def guidance(decision, species, answers, has_photo):
     explanation, action, warning = GUIDANCE[topic]
     if reasons and urgency != "emergency":
         explanation = "\n\n".join(reasons.values())
+    if topic == "ear" and urgency != "emergency":
+        explanation = ear_summary(answers) + explanation
     if urgency == "emergency":
         explanation = "These signs may be serious. Call an emergency veterinarian now."
         if topic == "urinary":
