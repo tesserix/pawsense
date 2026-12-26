@@ -6,10 +6,11 @@
 !vet_agent.py
 !reference_library.py
 !references/library.json
-!pawsense-vet.json
+!pawsense-vet-v2.json
 !migrations/004_care.sql
 !pawsense-v2.json
 !migrations/003_birds.sql
 !migrate.py
 !migrations/001_pets.sql
 !migrations/002_usernames.sql
+!clinical_signs.py

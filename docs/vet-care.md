@@ -22,3 +22,11 @@ The reusable module in `infra/library/modules/reference_library` accepts an expl
 ## Operational dependencies
 
 The Google Places credential is held in AWS Secrets Manager and restricted to the Places API and the production egress IP. A NAT IP change must include an approved restriction update and a live clinic lookup. No secrets belong in the mobile bundle. Escalate missing Google results through the Maps fallback. An unavailable intake service should never delay an emergency call.
+
+## Veterinary assessment v2
+
+The intake agent can suggest up to three possible causes. Each requires a short phrase from an owner answer. The API matches that phrase to the selected topic, species and supported signs. The app shows application-authored explanations and safe next steps. It never displays the generated quote. A photo alone cannot establish a cause. The sign and negation rules are limited to English and can miss context. A veterinarian must confirm the assessment and any medication decision.
+
+Deploy the matching Solo contract before the API. Keep the two copies of `pawsense-vet-v2.json` identical. The v2 text route defaults to Bedrock GPT-OSS 120B in Mumbai. Vertex Gemini 3.5 Flash in Mumbai handles attached photos and transient text failures (timeout, HTTP 503 or 504). Authorization and quota failures stop the call. The Sonnet 5.6 India inference profile requires verified account access. Its Terraform switch defaults to off. Confirm successful inference and review the IAM plan before enabling it.
+
+In a direct synthetic comparison, both available providers passed eight structure and category checks covering ear irritation, grass exposure, dark debris, allergy, urinary and breathing emergencies, bloat and a medication request. This small check measures neither clinical accuracy nor live gateway reliability. Real Sonnet requests were denied despite an active inference profile. Verify the actual provider using gateway request metadata and repeat a signed-in multi-turn case after deployment. Never log owner answers or attachments.
